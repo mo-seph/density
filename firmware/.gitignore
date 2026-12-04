@@ -1,0 +1,4 @@
+.pio/
+.vscode/
+# Local filesystem image for `pio run -t uploadfs` (see README.md); configs live in ../hardware/
+data/

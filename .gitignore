@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# KiCad local state, backups and caches
+*.kicad_prl
+*.lck
+*-backups/
+fp-info-cache
+_autosave-*
+\#auto_saved_files#
+
+# PlatformIO
+.pio/
+.vscode/
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# MkDocs build output
+site/

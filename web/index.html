@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Density Configurator</title>
+<meta name="description" content="Configuration editor, simulator and uploader for the Density USB-MIDI controller.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23233'/%3E%3Ccircle cx='5' cy='5' r='2.2' fill='%2378e0c8'/%3E%3Ccircle cx='11' cy='5' r='2.2' fill='%23e0a878'/%3E%3Ccircle cx='5' cy='11' r='2.2' fill='%237896e0'/%3E%3Ccircle cx='11' cy='11' r='2.2' fill='%23c878e0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Density <span class="muted">configurator</span></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="editor" aria-selected="true">Editor</button>
+    <button role="tab" data-tab="sim" aria-selected="false">Simulator</button>
+    <button role="tab" data-tab="device" aria-selected="false">Device</button>
+  </nav>
+  <label class="board-select" title="Which board the editor checks configs for and the simulator shows. Remembered in this browser.">Board
+    <select id="board-select">
+      <option value="density_proto">Prototype 125 x 130</option>
+      <option value="density_large_b3" title="A larger board designed in KiCad; in development, not manufactured. Simulator only.">Large B3 (308 x 204), in development, not manufactured</option>
+    </select></label>
+  <div id="status" class="status" aria-live="polite">Loading firmware…</div>
+</header>
+
+<main>
+  <!-- ======================================================== Editor -->
+  <section id="tab-editor" class="tab" role="tabpanel">
+    <div class="toolbar">
+      <button id="btn-open">Open file…</button>
+      <input id="file-input" type="file" accept=".json,application/json,text/plain" hidden>
+      <button id="btn-save">Save file</button>
+      <button id="btn-example">Reset to example</button>
+      <span class="spacer"></span>
+      <span id="file-name" class="muted"></span>
+    </div>
+    <div id="validation" class="validation"></div>
+    <div class="editor-split">
+      <div class="form-pane">
+        <div id="form-blocked" class="notice" hidden></div>
+        <div id="form-comments" class="notice subtle" hidden>This file has comments. Editing in the form rewrites the text and removes them; keys the form does not know (such as <code>_notes</code> or <code>calibration</code>) are kept.</div>
+        <form id="config-form" autocomplete="off" onsubmit="return false"></form>
+      </div>
+      <div class="raw-pane">
+        <div class="raw-head"><span>config.json</span><span id="raw-pos" class="muted"></span></div>
+        <div class="code-wrap" id="code-wrap">
+          <div class="gutter" id="gutter" aria-hidden="true"></div>
+          <div class="code-scroll">
+            <div class="line-mark" id="line-mark" hidden></div>
+            <textarea id="raw" spellcheck="false" wrap="off" aria-label="config.json text"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================== Simulator -->
+  <section id="tab-sim" class="tab" role="tabpanel" hidden>
+    <div class="toolbar">
+      <button id="sim-apply" title="Restart the simulated device with the editor's config">Apply config</button>
+      <button id="sim-power" title="Restart with the config already on the simulated device">Power cycle</button>
+      <label class="check"><input type="checkbox" id="sim-run" checked> Running</label>
+      <label class="check" title="Add a few counts of noise to every analog reading, like a real ADC"><input type="checkbox" id="sim-noise"> ADC noise</label>
+      <label class="check" id="sim-zoom-box" title="Size of the board drawing: Fit = the width of the column; larger sizes scroll" hidden>Zoom
+        <select id="sim-zoom"><option value="1">Fit</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select></label>
+      <span class="spacer"></span>
+      <span class="last-out" title="The last MIDI message the device sent (all of them are in the MIDI panel)"><span class="muted small">last sent</span> <span id="sim-last" class="mono">–</span></span>
+    </div>
+    <div id="sim-message" class="notice" hidden></div>
+    <div class="sim-layout">
+      <div class="board-col">
+        <div class="pedal-strip" id="pedal-strip"></div>
+        <div class="board-scroll" id="board-scroll"><div class="board" id="board"></div></div>
+        <p class="hint">Knobs and fader: drag up and down, or use the wheel (Shift for fine steps). Pads: hold to press, Shift-click to latch. Encoder: wheel or ◀ ▶ to turn, click to press, hold for a long press; with the board focused, ← → and Enter also work.<span id="sim-hint-extra" hidden> ← → and Enter drive encoder E1, the one the display pages use. The numbers drawn on the board are the ones config.json uses (K13 = <code>knob13</code>, F9 = <code>fader9</code>, 65 = <code>pad65</code>); hover a control for its full name. Dashed pads have no light.</span></p>
+      </div>
+      <div class="side-col">
+        <div class="panel">
+          <h3>Bank</h3>
+          <div id="sim-bank" class="bank-now"></div>
+        </div>
+        <div class="panel">
+          <h3>Displays <span class="muted">(×3)</span></h3>
+          <div class="big-displays" id="big-displays"></div>
+        </div>
+        <div class="panel">
+          <h3>Send to the device <span class="muted">(as if from the computer)</span></h3>
+          <div class="send-row">
+            <select id="send-type"><option value="cc">CC</option><option value="note">Note</option></select>
+            <label>ch <input id="send-ch" type="number" min="1" max="16" value="1"></label>
+            <label>no. <input id="send-num" type="number" min="0" max="127" value="20"></label>
+            <label>value <input id="send-val" type="number" min="0" max="127" value="100"></label>
+            <button id="send-btn">Send</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Names, as if from Live <span class="muted">(LIVE_SYSEX.md)</span></h3>
+          <div class="send-row" title="Sends one SysEx message of the labels protocol to the simulated device, as the Live script would. Display 2 shows a bank's names once it has any.">
+            <select id="label-kind">
+              <option value="group">Row name</option>
+              <option value="title">Bank title</option>
+              <option value="control">Control name</option>
+              <option value="value">Value text</option>
+              <option value="pad">Pad name</option>
+              <option value="clear">Clear all</option>
+            </select>
+            <label>bank <input id="label-bank" type="number" min="1" max="8" value="1"></label>
+            <label title="Row 1-4; knob or fader or pedal number counted as config.json counts analog controls (knob1-16, then the fader as 17, pedals 18-19); pad number">no. <input id="label-index" type="number" min="1" max="128" value="1"></label>
+            <label title="For a control or pad: the row it belongs to (empty: none)">row <input id="label-group" type="number" min="1" max="127" value=""></label>
+          </div>
+          <div class="send-row">
+            <input id="label-text" type="text" maxlength="16" placeholder="text (16 at most; empty removes it)" style="flex:1">
+            <button id="label-send">Send</button>
+          </div>
+        </div>
+        <div class="panel grow">
+          <h3>MIDI <span class="spacer"></span>
+            <label class="check small"><input type="checkbox" id="midi-pause"> pause</label>
+            <button id="midi-clear" class="small">Clear</button></h3>
+          <div id="midi-log" class="midi-log mono"></div>
+        </div>
+        <div class="panel">
+          <h3>Real MIDI ports</h3>
+          <label title="Web MIDI (Chrome or Edge)">Web MIDI
+            <select id="webmidi-mode">
+              <option value="off">Off</option>
+              <option value="mirror">Mirror: the simulated device talks to MIDI ports</option>
+              <option value="follow">Follow a connected board</option>
+            </select></label>
+          <div id="webmidi-ports" class="webmidi" hidden>
+            <label id="webmidi-out-box">Out <select id="webmidi-out"></select></label>
+            <label><span id="webmidi-in-label">In</span> <select id="webmidi-in"></select></label>
+          </div>
+          <div id="webmidi-note" class="muted small"></div>
+          <div id="follow-box" class="small" hidden>
+            <p class="muted">Choose the board's own USB MIDI port (its name contains <code>Density</code>). Everything the board sends is shown in the MIDI panel as <b>⇐ board</b> and moves or presses the same control here, so the simulated device (give it the board's config with Apply config) shows what the board shows. The simulated device's own messages are listed but not sent anywhere. On Windows a port can be open in only one program at a time: close it in the DAW first.</p>
+            <p id="follow-count" class="muted"></p>
+            <details><summary>What following cannot see</summary><ul id="follow-limits-list"></ul></details>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Device log</h3>
+          <div id="sim-log" class="log mono"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================== Device -->
+  <section id="tab-device" class="tab" role="tabpanel" hidden>
+    <div id="serial-unsupported" class="notice" hidden>
+      This browser has no Web Serial, so it cannot talk to the controller. Use Chrome or Edge on a desktop
+      (the page must come from <code>https://</code> or <code>http://localhost</code>). The editor and simulator work here;
+      to load a file onto the board from elsewhere use <code>tools/density_config.py put</code>.
+    </div>
+    <div class="toolbar">
+      <button id="dev-connect">Connect…</button>
+      <button id="dev-disconnect" disabled>Disconnect</button>
+      <span class="spacer"></span>
+      <label class="check small" title="List every serial port, not only Raspberry Pi ones"><input type="checkbox" id="dev-allports"> show all ports</label>
+    </div>
+    <div class="device-grid">
+      <div class="panel">
+        <h3>Board</h3>
+        <div id="dev-state" class="dev-state">Not connected.</div>
+        <div class="row-buttons">
+          <button id="dev-info" disabled>Refresh info</button>
+          <button id="dev-ls" disabled>List files</button>
+          <button id="dev-reboot" disabled>Reboot</button>
+        </div>
+        <pre id="dev-info-out" class="info-out mono"></pre>
+      </div>
+      <div class="panel">
+        <h3>Config</h3>
+        <p class="muted">Upload sends the editor's text to <code>/config.json</code> with a CRC check, then reboots the board so it loads it. A config the firmware's own loader rejects is never sent.</p>
+        <div id="dev-check" class="dev-check"></div>
+        <div class="row-buttons">
+          <button id="dev-upload" class="primary" disabled>Upload editor config</button>
+          <button id="dev-download" disabled>Load board's config into editor</button>
+        </div>
+        <ol id="dev-steps" class="steps"></ol>
+      </div>
+      <div class="panel wide">
+        <h3>Serial log <span class="spacer"></span><button id="dev-log-clear" class="small">Clear</button></h3>
+        <div id="dev-log" class="log mono tall"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot muted" id="foot"></footer>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+Density: licences
+=================
+
+Copyright (c) 2026 Dave Murray-Rust
+
+This repository holds three kinds of work under three licences.
+
+Hardware: CERN-OHL-P-2.0
+    Everything under hardware/ (KiCad projects, schematics, board layouts,
+    footprints and symbols, Gerbers, BOM and placement files, 3D models of
+    the boards, printed-part designs, board definition files).
+    Full text: LICENSES/CERN-OHL-P-2.0.txt
+    SPDX-License-Identifier: CERN-OHL-P-2.0
+
+Software: MIT
+    Everything under firmware/ and web/, and every script anywhere in the
+    repository (including hardware/*/tools/), and the site build files
+    (mkdocs.yml, docs/build-site.sh, .github/).
+    Full text: LICENSES/MIT.txt
+    SPDX-License-Identifier: MIT
+
+Documentation: CC BY 4.0
+    Everything under docs/ and the README.md and other Markdown files that
+    describe the project, wherever they are, except where a file says
+    otherwise.
+    Licence: Creative Commons Attribution 4.0 International,
+    https://creativecommons.org/licenses/by/4.0/
+    SPDX-License-Identifier: CC-BY-4.0
+
+Third-party files keep their own licences and notices. In particular,
+web/wasm/glcdfont.h is copied from the Adafruit GFX Library (BSD licence),
+and the firmware builds against libraries fetched by PlatformIO
+(arduino-pico, ArduinoJson, Adafruit SSD1306, Adafruit GFX, Adafruit BusIO)
+under their own licences. Third-party 3D models of parts, where included,
+remain under their makers' terms.

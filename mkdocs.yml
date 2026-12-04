@@ -1,0 +1,69 @@
+# Documentation site for Density. Build locally with docs/build-site.sh (also copies the
+# configurator into site/configurator/); GitHub Pages builds it with .github/workflows/pages.yml.
+site_name: Density
+site_description: An open-hardware USB-MIDI controller made to be assembled by JLCPCB
+site_url: https://mo-seph.github.io/density/
+repo_url: https://github.com/mo-seph/density
+repo_name: mo-seph/density
+edit_uri: edit/main/docs/
+copyright: Hardware CERN-OHL-P-2.0, software MIT, documentation CC BY 4.0. Copyright 2026 Dave Murray-Rust.
+
+docs_dir: docs
+site_dir: site
+# Files in docs/ that are not pages of the site.
+exclude_docs: |
+  requirements.txt
+  build-site.sh
+  copy-configurator.sh
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+
+# No duplication of the firmware's reference documents.
+# firmware/CONFIG.md, firmware/LIVE.md and firmware/LIVE_SYSEX.md are the single source.
+# The pages docs/configuration.md, docs/live.md and docs/LIVE_SYSEX.md contain only a short
+# introduction and an {% include-markdown %} directive; mkdocs-include-markdown-plugin pastes
+# the firmware file in at build time, so the site always shows the file as it is in the repo.
+# rewrite-relative-urls is turned off in the directives so that the firmware file's link to
+# LIVE_SYSEX.md lands on the site page of the same name. If a start/end marker used in a
+# directive disappears from the firmware file, the plugin warns and a --strict build fails.
+plugins:
+  - search
+  - include-markdown
+
+nav:
+  - Home: index.md
+  - Configurator: configurator.md
+  - Getting started: getting-started.md
+  - Configuration: configuration.md
+  - Ableton Live:
+      - Live integration: live.md
+      - SysEx protocol: LIVE_SYSEX.md
+  - Hardware:
+      - Electrical reference: electrical.md
+      - 3D printing: printing.md
+  - Developing:
+      - Making a new board: new-board.md

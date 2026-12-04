@@ -1,0 +1,128 @@
+{
+  "name": "Density Large B3",
+  "_numbering": "Numbers as in lib/core/src/boards/density_large_b3.md: knob1-8 channels, knob9-12 the knob above each return fader, knob13-28 the return block row by row; fader1-8 channels, fader9-12 returns, fader13 master; pad1-8 under the channel knobs, pad9-64 clip rows, pad65-80 under knobs 13-28, pad81-96 master bank, pad97-100 right of the master fader, pad101-106 between the return faders, pad107-108 by the navigation cross, pad109-115 navigation and shift buttons (no light).",
+  "_midi": "Channel 1: channel strips. Channel 2: returns and master. Channel 3: master bank, navigation and shift buttons. No two controls send the same message in any bank.",
+  "midi_channel": 1,
+  "led_brightness": 0.5,
+  "pickup_tolerance": 0.03,
+
+  "banks": [
+    { "name": "Mix",   "hue": 120 },
+    { "name": "Sends", "hue": 180 },
+    { "name": "FX",    "hue": 280 },
+    { "name": "Perf",  "hue": 30 }
+  ],
+
+  "filter": {
+    "knob":  { "smoothing": 0.2, "deadband": 0.006, "settle_ms": 300 },
+    "fader": { "smoothing": 0.2, "deadband": 0.006, "settle_ms": 300 },
+    "pedal": { "smoothing": 0.1, "deadband": 0.01,  "settle_ms": 300 }
+  },
+
+  "groups": [
+    {
+      "name": "channel knobs",
+      "controls": "knob1-8",
+      "send": { "type": "cc", "first": 16, "bank_offset": 8 },
+      "pickup": "pickup",
+      "led": { "mode": "level", "hue": "bank" }
+    },
+    {
+      "name": "channel faders",
+      "controls": "fader1-8",
+      "shared": true,
+      "send": { "type": "cc", "first": 48 }
+    },
+    {
+      "name": "pads under the channel knobs",
+      "pads": "pad1-8",
+      "action": "toggle",
+      "send": { "type": "note", "first": 0, "bank_offset": 8 }
+    },
+    {
+      "name": "clip pads",
+      "pads": "pad9-64",
+      "action": "momentary",
+      "shared": true,
+      "send": { "type": "note", "first": 36 },
+      "led": { "mode": "midi", "hue": "bank" }
+    },
+    {
+      "name": "pedals",
+      "controls": "pedal1-2",
+      "shared": true,
+      "pickup": "jump",
+      "send": { "type": "cc", "first": 11 }
+    },
+
+    {
+      "name": "return knobs",
+      "controls": ["knob9-12", "knob13-28"],
+      "send": { "type": "cc", "first": 16, "bank_offset": 20, "channel": 2 },
+      "pickup": "pickup",
+      "led": { "mode": "level", "hue": "bank" }
+    },
+    {
+      "name": "return and master faders",
+      "controls": "fader9-13",
+      "shared": true,
+      "send": { "type": "cc", "first": 100, "channel": 2 }
+    },
+    {
+      "name": "return block pads",
+      "pads": "pad65-80",
+      "action": "toggle",
+      "send": { "type": "note", "first": 0, "bank_offset": 16, "channel": 2 }
+    },
+    {
+      "name": "pads between the return faders",
+      "pads": "pad101-106",
+      "action": "toggle",
+      "shared": true,
+      "send": { "type": "note", "first": 64, "channel": 2 },
+      "led": { "mode": "state", "hue": 200 }
+    },
+
+    {
+      "name": "master bank",
+      "pads": "pad81-96",
+      "action": "toggle",
+      "shared": true,
+      "send": { "type": "note", "first": 36, "channel": 3 },
+      "led": { "mode": "state", "hue": 45 }
+    },
+    {
+      "name": "bank buttons (right of the master fader)",
+      "pads": "pad97-100",
+      "action": "bank_select",
+      "first_bank": 1,
+      "led": { "mode": "state", "hue": "bank" }
+    },
+    {
+      "name": "bank down / up (by the navigation cross)",
+      "pads": "pad107",
+      "action": "bank_prev",
+      "led": { "mode": "state", "hue": "bank", "floor": 0.15 }
+    },
+    {
+      "name": "bank up",
+      "pads": "pad108",
+      "action": "bank_next",
+      "led": { "mode": "state", "hue": "bank", "floor": 0.15 }
+    },
+    {
+      "name": "navigation and shift buttons (no light)",
+      "pads": "pad109-115",
+      "action": "momentary",
+      "shared": true,
+      "send": { "type": "cc", "first": 20, "channel": 3 }
+    },
+
+    {
+      "name": "perf bank: top clip row glows magenta with a slow fade",
+      "banks": [4],
+      "pads": "pad9-16",
+      "led": { "mode": "static", "hue": 300, "sat": 1.0, "val": 0.8, "effect": "fade", "period_ms": 1500 }
+    }
+  ]
+}

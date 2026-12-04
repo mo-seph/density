@@ -1,0 +1,10 @@
+{
+  "name": "density-web",
+  "private": true,
+  "description": "Config editor, simulator and uploader for the Density MIDI controller. No dependencies; this file only tells node that the .js files are ES modules.",
+  "type": "module",
+  "scripts": {
+    "build": "./build.sh",
+    "test": "node test/smoke.mjs && node test/serial.test.mjs && node test/follow.test.mjs && node test/sysex.test.mjs"
+  }
+}

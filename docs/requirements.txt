@@ -1,0 +1,4 @@
+# Documentation site build (docs/build-site.sh and .github/workflows/pages.yml).
+mkdocs==1.6.1
+mkdocs-material==9.7.7
+mkdocs-include-markdown-plugin==7.3.2

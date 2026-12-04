@@ -1,0 +1,228 @@
+{
+ "_about": "Example messages of the Live labels protocol (LIVE_SYSEX.md). Read by the firmware's native tests (test/test_live) and by ImproControl's tests (tests/test_labels.py): each side encodes 'message' and must get 'bytes', and decodes 'bytes' and must get 'message'. 'rejected' must be ignored by a receiver; 'read' are decoded only (a sender never makes them). Bytes are hex, F0 to F7.",
+ "version": 1,
+ "examples": [
+  {
+   "name": "bank title, bank 1",
+   "to": "controller",
+   "message": {
+    "command": "label",
+    "bank": 0,
+    "kind": "title",
+    "index": 0,
+    "group": 127,
+    "text": "FX"
+   },
+   "bytes": "F0 7D 44 6E 01 01 00 00 00 7F 46 58 F7"
+  },
+  {
+   "name": "group (row) 2 of bank 1: the device on return B",
+   "to": "controller",
+   "message": {
+    "command": "label",
+    "bank": 0,
+    "kind": "group",
+    "index": 1,
+    "group": 127,
+    "text": "Echo"
+   },
+   "bytes": "F0 7D 44 6E 01 01 00 01 01 7F 45 63 68 6F F7"
+  },
+  {
+   "name": "knob 6 (AnalogId 5) of bank 1, in row 2",
+   "to": "controller",
+   "message": {
+    "command": "label",
+    "bank": 0,
+    "kind": "control",
+    "index": 5,
+    "group": 1,
+    "text": "Feedback"
+   },
+   "bytes": "F0 7D 44 6E 01 01 00 02 05 01 46 65 65 64 62 61 63 6B F7"
+  },
+  {
+   "name": "pad 8 (PadId 7) of bank 1, in row 2",
+   "to": "controller",
+   "message": {
+    "command": "label",
+    "bank": 0,
+    "kind": "pad",
+    "index": 7,
+    "group": 1,
+    "text": "Reverse"
+   },
+   "bytes": "F0 7D 44 6E 01 01 00 03 07 01 52 65 76 65 72 73 65 F7"
+  },
+  {
+   "name": "fader (AnalogId 16) of bank 4, no group",
+   "to": "controller",
+   "message": {
+    "command": "label",
+    "bank": 3,
+    "kind": "control",
+    "index": 16,
+    "group": 127,
+    "text": "Master"
+   },
+   "bytes": "F0 7D 44 6E 01 01 03 02 10 7F 4D 61 73 74 65 72 F7"
+  },
+  {
+   "name": "empty text: remove that label",
+   "to": "controller",
+   "message": {
+    "command": "label",
+    "bank": 1,
+    "kind": "group",
+    "index": 3,
+    "group": 127,
+    "text": ""
+   },
+   "bytes": "F0 7D 44 6E 01 01 01 01 03 7F F7"
+  },
+  {
+   "name": "longest text: 16 characters",
+   "to": "controller",
+   "message": {
+    "command": "label",
+    "bank": 2,
+    "kind": "control",
+    "index": 0,
+    "group": 0,
+    "text": "ABCDEFGHIJKLMNOP"
+   },
+   "bytes": "F0 7D 44 6E 01 01 02 02 00 00 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50 F7"
+  },
+  {
+   "name": "Large B3: pad 115 (PadId 114), group 9, bank 8",
+   "to": "controller",
+   "message": {
+    "command": "label",
+    "bank": 7,
+    "kind": "pad",
+    "index": 114,
+    "group": 9,
+    "text": "Mute"
+   },
+   "bytes": "F0 7D 44 6E 01 01 07 03 72 09 4D 75 74 65 F7"
+  },
+  {
+   "name": "value text of knob 6, bank 1",
+   "to": "controller",
+   "message": {
+    "command": "value",
+    "bank": 0,
+    "control": 5,
+    "text": "-12.0 dB"
+   },
+   "bytes": "F0 7D 44 6E 01 02 00 05 2D 31 32 2E 30 20 64 42 F7"
+  },
+  {
+   "name": "value text of knob 1, bank 3",
+   "to": "controller",
+   "message": {
+    "command": "value",
+    "bank": 2,
+    "control": 0,
+    "text": "1/8"
+   },
+   "bytes": "F0 7D 44 6E 01 02 02 00 31 2F 38 F7"
+  },
+  {
+   "name": "empty value text: remove it",
+   "to": "controller",
+   "message": {
+    "command": "value",
+    "bank": 0,
+    "control": 18,
+    "text": ""
+   },
+   "bytes": "F0 7D 44 6E 01 02 00 12 F7"
+  },
+  {
+   "name": "clear everything",
+   "to": "controller",
+   "message": {
+    "command": "clear"
+   },
+   "bytes": "F0 7D 44 6E 01 03 F7"
+  },
+  {
+   "name": "hello, from the controller: names up to 10 characters",
+   "to": "host",
+   "message": {
+    "command": "hello",
+    "name_chars": 10
+   },
+   "bytes": "F0 7D 44 6E 01 10 0A F7"
+  }
+ ],
+ "rejected": [
+  {
+   "name": "another manufacturer (universal non-realtime identity request)",
+   "bytes": "F0 7E 7F 06 01 F7",
+   "why": "not ours"
+  },
+  {
+   "name": "0x7D but another signature",
+   "bytes": "F0 7D 41 42 01 03 F7",
+   "why": "not ours"
+  },
+  {
+   "name": "protocol version 2",
+   "bytes": "F0 7D 44 6E 02 03 F7",
+   "why": "other version"
+  },
+  {
+   "name": "unknown command",
+   "bytes": "F0 7D 44 6E 01 55 F7",
+   "why": "unknown"
+  },
+  {
+   "name": "label without its group byte",
+   "bytes": "F0 7D 44 6E 01 01 00 01 00 F7",
+   "why": "malformed"
+  },
+  {
+   "name": "label with kind 9",
+   "bytes": "F0 7D 44 6E 01 01 00 09 00 7F 78 F7",
+   "why": "malformed"
+  },
+  {
+   "name": "clear with a stray field",
+   "bytes": "F0 7D 44 6E 01 03 01 F7",
+   "why": "malformed"
+  },
+  {
+   "name": "no command byte",
+   "bytes": "F0 7D 44 6E 01 F7",
+   "why": "malformed"
+  }
+ ],
+ "read": [
+  {
+   "name": "text longer than 16 characters is cut",
+   "bytes": "F0 7D 44 6E 01 01 00 02 00 7F 54 77 65 6E 74 79 20 63 68 61 72 61 63 74 65 72 73 21 21 21 F7",
+   "message": {
+    "command": "label",
+    "bank": 0,
+    "kind": "control",
+    "index": 0,
+    "group": 127,
+    "text": "Twenty character"
+   }
+  },
+  {
+   "name": "control characters read as '?'",
+   "bytes": "F0 7D 44 6E 01 01 00 01 00 7F 41 09 42 F7",
+   "message": {
+    "command": "label",
+    "bank": 0,
+    "kind": "group",
+    "index": 0,
+    "group": 127,
+    "text": "A?B"
+   }
+  }
+ ]
+}

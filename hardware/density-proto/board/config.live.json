@@ -1,0 +1,65 @@
+{
+  "name": "Density Live",
+  "_about": "For Ableton Live with the IC_Density remote script (ImproControl). Must match IC_Density/config.py. See LIVE.md.",
+  "midi_channel": 1,
+  "led_brightness": 0.5,
+  "pickup_tolerance": 0.03,
+  "pickup_indicator": false,
+  "_pickup_indicator": "knobs still wait to be picked up after Live moves a value, but their pads do not blink red/blue; each pad shows only what Live lights.",
+
+  "banks": [
+    { "name": "FX",     "hue": 280 },
+    { "name": "Master", "hue": 30 },
+    { "name": "Sends",  "hue": 180 },
+    { "name": "Mix",    "hue": 120 }
+  ],
+
+  "filter": {
+    "knob":  { "smoothing": 0.2, "deadband": 0.006, "settle_ms": 300 },
+    "fader": { "smoothing": 0.2, "deadband": 0.006, "settle_ms": 300 },
+    "pedal": { "smoothing": 0.1, "deadband": 0.01,  "settle_ms": 300 }
+  },
+
+  "groups": [
+    {
+      "name": "knobs",
+      "_why": "bank 1 FX CC 16-31, bank 2 Master CC 32-47, bank 3 Sends CC 48-63, bank 4 Mix CC 64-79; in Live a row of four is one return/device/track. Live sends each parameter's value back on the same CC.",
+      "controls": "knob1-16",
+      "send": { "type": "cc", "first": 16, "bank_offset": 16 },
+      "pickup": "pickup"
+    },
+    {
+      "name": "knob pads",
+      "_why": "momentary in every bank (note on at press, note off at release): Live makes each press an on/off switch, tells a tap from a hold where a pad has one (gesture loops in FX and Sends), and lights the pad on the same note (bank 1 FX 36-51, 2 Master 52-67, 3 Sends 68-83, 4 Mix 84-99), so the light shows Live's real state.",
+      "pads": "pad1-16",
+      "action": "momentary",
+      "send": { "type": "note", "first": 36, "bank_offset": 16 },
+      "led": { "mode": "midi", "hue": "bank" }
+    },
+    {
+      "name": "fader",
+      "_why": "master volume",
+      "controls": "fader1",
+      "shared": true,
+      "pickup": "pickup",
+      "send": { "type": "cc", "first": 7 }
+    },
+    {
+      "name": "pedals",
+      "_why": "volume of returns A and B",
+      "controls": "pedal1-2",
+      "shared": true,
+      "pickup": "jump",
+      "send": { "type": "cc", "first": 11 }
+    },
+    {
+      "name": "bank pads",
+      "_why": "notes 100-103 after the bank changes, so Live can follow",
+      "pads": "pad17-20",
+      "action": "bank_select",
+      "first_bank": 1,
+      "send": { "type": "note", "first": 100 },
+      "led": { "mode": "state", "hue": "bank" }
+    }
+  ]
+}
