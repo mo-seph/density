@@ -418,6 +418,11 @@ bool ProtoHal::writeFile(const char* path, const std::string& data) {
     return LittleFS.rename(tmp.c_str(), path);
 }
 
+bool ProtoHal::removeFile(const char* path) {
+    if (!fsMounted_ || !path || path[0] != '/') return false;
+    return LittleFS.remove(path);
+}
+
 // ------------------------------------------------------------------------------ log
 void ProtoHal::log(const char* msg) {
     if (!msg) return;

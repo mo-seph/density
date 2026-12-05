@@ -2,6 +2,7 @@
 #pragma once
 #include "ui_page.h"
 #include "density/engine_view.h"
+#include "settings.h"
 
 namespace density {
 
@@ -83,6 +84,40 @@ private:
     char note_[24] = {};
     bool noteOn_ = false;
     uint32_t now_ = 0, noteUntil_ = 0;
+};
+
+// Device settings (settings.h), one per line: name on the left, value on the right, with a
+// '*' before the value when the device overrides config.json. Inside: turn moves the
+// selection (clamped; the list scrolls), long press leaves. Press acts on the selected line:
+//   on / off       toggles at once (and saves)
+//   number / name  starts editing it: turn changes it, press sets it, long press cancels
+//   action         asks for a second press in the hint line; turn or long press cancels
+// Without a Settings object (setSettings not called) the page says so and cannot be opened.
+class SettingsPage : public Page {
+public:
+    const char* title() const override { return "Settings"; }
+    bool adjustable() const override { return s_ && s_->count() > 0; }
+    const char* editHint() const override;
+    void onEnter() override;
+    void onLeave() override;
+    void onTurn(int steps) override;
+    PageResult onPress() override;
+    PageResult onLongPress() override;
+    uint32_t contentKey() const override;
+    void draw(Display& d, int16_t height) const override;
+
+    void setSettings(Settings* s) { s_ = s; sel_ = top_ = 0; }
+    uint8_t selected() const { return sel_; }
+    bool editingValue() const { return editing_; }
+    bool confirming() const { return confirming_; }
+
+private:
+    Settings* s_ = nullptr;
+    uint8_t sel_ = 0;          // selected line
+    mutable uint8_t top_ = 0;  // first line shown (follows sel_ when drawing)
+    bool editing_ = false;     // a Choice is being changed: pending_ is shown
+    bool confirming_ = false;  // an Action waits for its second press
+    int16_t pending_ = 0;
 };
 
 // Config name, bank count, board name and counts, and the last message from Ui::setMessage.

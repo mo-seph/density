@@ -1,6 +1,6 @@
 {
-  "built": "2026-12-03T19:58:43Z",
+  "built": "2026-12-05T15:13:59Z",
   "emscripten": "7.0.1",
-  "core_commit": "b7c039a",
+  "core_commit": "ff1a067",
   "core_dirty": true
 }

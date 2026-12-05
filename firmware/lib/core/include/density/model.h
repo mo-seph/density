@@ -91,10 +91,14 @@ struct Config {
     FilterParams filter[3];          // indexed by AnalogKind
     float ledBrightness = 0.5f;      // global scale, 0..1
     float pickupTolerance = 0.03f;   // how close physical must come to stored to pick up
+    bool pickupEnabled = true;       // false: every control behaves as in jump mode, whatever
+                                     // its group's "pickup" says (config "pickup_enabled";
+                                     // also a device setting, settings.h)
     bool bootAnimation = true;       // start-up rainbow along the pads (boot_animation.h)
     bool pickupIndicator = true;     // a pad blinks red/blue while its control waits to be
                                      // picked up (led_engine.h); false: pickup still works, the
-                                     // pad shows its LedSpec as if picked up
+                                     // pad shows its LedSpec as if picked up (also a
+                                     // device setting, settings.h)
     uint8_t liveDisplay = 1;         // display index the names from Live are drawn on: 1 (config
                                      // "live_display": 2, the default) or 0 ("live_display": 1)
     bool liveLabels = true;          // take names from the host over SysEx (LIVE_SYSEX.md) and

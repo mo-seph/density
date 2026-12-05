@@ -94,7 +94,7 @@ check(fw.flushes(1) > 0 && lit1 > 20, `display 1 flushed with ${lit1} pixels lit
 // encoder: turn to the next page
 const page0 = fw.state().page;
 fw.turnEncoder(1); run(20);
-check(fw.state().page === (page0 + 1) % 4, 'encoder turn moves to the next page');
+check(fw.state().page === (page0 + 1) % 5, 'encoder turn moves to the next page');
 
 // files survive a reboot; /cal.json is read at boot
 fw.writeFile('/cal.json', '{"pedals":[[500,3000],[0,0]]}');
@@ -102,6 +102,24 @@ fw.boot();
 check(fw.message() === '' && fw.readFile('/config.json') === example, 'reboot keeps /config.json');
 check(fw.readFile('/nope') === null, 'missing file reads as null');
 fw.removeFile('/cal.json');
+
+// the Settings page (page 4) writes /settings.json, which survives a reboot like /cal.json
+{
+    const press = () => { fw.setEncoderPressed(true); run(30); fw.setEncoderPressed(false); run(30); };
+    while (fw.state().page !== 3) { fw.turnEncoder(1); run(20); }
+    press();           // open the page
+    press();           // Pickup: on -> off
+    check(fw.state().editing && fw.readFile('/settings.json') === '{"pickup_enabled":false}\n',
+          'Settings page: Pickup off is saved to /settings.json', fw.readFile('/settings.json'));
+    fw.boot();
+    check(fw.readFile('/settings.json') === '{"pickup_enabled":false}\n', 'reboot keeps /settings.json');
+    while (fw.state().page !== 3) { fw.turnEncoder(1); run(20); }
+    press();
+    fw.turnEncoder(2); run(20);
+    press(); press();  // Reset to config, confirmed
+    check(fw.readFile('/settings.json') === null, 'Reset to config removes /settings.json');
+    fw.boot();
+}
 
 // ---- broken configs
 const broken = '{ "banks": [ { "name": 3 ';
@@ -222,7 +240,7 @@ check(rv2.ok && rewritten.includes('"_why": "kept"'), 'form-rewritten config kee
     for (let e = 1; e < 5; ++e) { fb3.turnEncoder(3, e); fb3.setEncoderPressed(true, e); run3(700); fb3.setEncoderPressed(false, e); run3(30); }
     check(fb3.state().page === pg && !fb3.state().editing, 'encoders 2-5 do not change the UI');
     fb3.turnEncoder(1, 0); run3(20);
-    check(fb3.state().page === (pg + 1) % 4, 'encoder 1 moves to the next page');
+    check(fb3.state().page === (pg + 1) % 5, 'encoder 1 moves to the next page');
     check(fb3.flushes(0) > 0 && fb3.flushes(1) > 0 && fb3.flushes(2) === 0 && fb3.flushes(3) === 0, 'displays 1-2 drawn, 3-4 left blank',
           [0, 1, 2, 3].map((i) => fb3.flushes(i)).join(','));
 

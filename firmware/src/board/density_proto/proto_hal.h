@@ -88,6 +88,7 @@ public:
     size_t midiReceiveSysEx(uint8_t* buf, size_t cap) override;
     bool readFile(const char* path, std::string& out) override;
     bool writeFile(const char* path, const std::string& data) override;
+    bool removeFile(const char* path) override;
     void log(const char* msg) override;
 
     // --- Board extras (hardware test, diagnostics). Not part of the core contract.

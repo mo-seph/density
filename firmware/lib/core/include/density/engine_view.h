@@ -40,6 +40,10 @@ public:
     // While suspended, a control is still read and filtered but sends no MIDI
     // (used while a pedal is being calibrated).
     virtual void suspend(AnalogId a, bool suspended) = 0;
+    // The global pickup switch (device setting "pickup_enabled", settings.h). false: every
+    // control behaves as in jump mode; true: each as its group's "pickup" says. The default
+    // does nothing, for views that have no pickup (test fakes).
+    virtual void setPickupEnabled(bool on) { (void)on; }
 };
 
 }  // namespace density

@@ -112,8 +112,9 @@ What it does:
 | `midi_channel` | `1` | Channel (1-16) for everything that does not set its own. |
 | `led_brightness` | `0.5` | Overall light level, 0 to 1. Scales every pad. |
 | `pickup_tolerance` | `0.03` | How close (as a fraction of full travel) a control must come to its stored value to be picked up. 0.012 to 0.5 (smaller values are refused: a pot might never get close enough). Near the ends of travel there is extra room: a control within twice this distance of an end counts as having reached any stored value at or beyond that end, so a pot that cannot quite reach its end stop still picks up 0 or 127. |
+| `pickup_enabled` | `true` | The pickup switch for the whole controller. `false`: every control sends as soon as it moves, as if its group said `"pickup": "jump"`, and no pad shows the pickup indicator. `true`: each group behaves as its own `pickup` says. Can be overridden on the device (Settings page, see "Settings on the device"). |
 | `boot_animation` | `true` | The start-up rainbow: when the controller starts, a short block of rainbow colour runs once along the pads (pad 1 first) in about 1.3 s, then the pads show their normal lights. The controls and MIDI work while it runs; only the lights wait. It uses `led_brightness`. `false`: the pads show their normal lights straight away. |
-| `pickup_indicator` | `true` | While a control with `"pickup": "pickup"` waits to be picked up, the pad under it (or the pad whose `led.source` names it) blinks red (turn down) or blue (turn up). `false`: no blinking; the pad shows its normal light (its `led` mode) as if the control were picked up. Pickup itself is unchanged: the control still sends nothing until it reaches the stored value. |
+| `pickup_indicator` | `true` | While a control with `"pickup": "pickup"` waits to be picked up, the pad under it (or the pad whose `led.source` names it) blinks red (turn down) or blue (turn up). `false`: no blinking; the pad shows its normal light (its `led` mode) as if the control were picked up. Pickup itself is unchanged: the control still sends nothing until it reaches the stored value. Can be overridden on the device (Settings page). |
 | `live_display` | `2` | Which display shows the names from Live. `1` puts them on the first display, for a board with one working screen: they give way to the pages while the encoder is used and for 4 s after, and while a page is open. |
 | `live_labels` | `true` | Take names from the Live script (device, track, parameter and value names, sent as SysEx: `LIVE_SYSEX.md`) and show them on display 2 when the current bank has any; until names arrive display 2 is as without Live. The controller also says hello (one short SysEx message) at start-up so the script sends them. `false`: no hello, names ignored, display 2 always as without Live. |
 | `banks` | one bank, "Bank 1" | List of banks, at most 8. Each `{ "name": "Mix", "hue": 120 }`. `hue` is a colour angle 0-360 (0 red, 60 yellow, 120 green, 180 cyan, 240 blue, 300 magenta); default 200. |
@@ -139,7 +140,7 @@ What it does:
 | `banks` | all banks | List of bank numbers this group applies to, e.g. `[2, 4]`. |
 | `send` | (unchanged) | What MIDI to send; see below. |
 | `shared` | `false` | `true`: one value for all banks, and the same MIDI number in each (`bank_offset` is ignored). For pads, the toggle state is shared. |
-| `pickup` | `"jump"` | Controls only. `"pickup"`: after a bank change (or when the computer changes the value) the control sends nothing until you move it to the stored value; its pad shows the pickup indicator meanwhile (unless `pickup_indicator` is `false`). `"jump"`: sends straight away. |
+| `pickup` | `"jump"` | Controls only. `"pickup"`: after a bank change (or when the computer changes the value) the control sends nothing until you move it to the stored value; its pad shows the pickup indicator meanwhile (unless `pickup_indicator` is `false`). `"jump"`: sends straight away. The top-level `pickup_enabled: false` makes every group behave as `"jump"` without changing what this says. |
 | `invert` | `false` | Controls only. Reverse the direction. For an inverted control the pickup indicator's "up" and "down" refer to the value, so the physical direction is reversed. |
 | `action` | see defaults | Pads only: `none`, `momentary` (on while held), `toggle` (press on, press off), `bank_select`, `bank_next`, `bank_prev`. |
 | `first_bank` | `1` | With `bank_select`: the bank the first pad selects; the next pad selects the next bank, and so on. |
@@ -183,6 +184,22 @@ Each pad shows, in order of priority:
 2. **Pressed**: while you hold a pad that does something, it lights at full brightness and paler (towards white).
 3. **Pickup indicator**: if the pad's control is waiting to be picked up, the pad blinks quickly (about three times a second). **Red means turn the control down**, **blue means turn it up**; the brightness shows the value it is waiting for. The colours are the same in every bank, so a row of 16 tells you at a glance which way each knob needs to go. It stops as soon as the control is picked up. Top-level `"pickup_indicator": false` leaves this step out (the control still waits; the pad just shows step 4).
 4. Otherwise the pad shows its `mode` and `effect`.
+
+## Settings on the device
+
+A few top-level settings can also be changed on the controller itself, on the **Settings** page (turn the encoder to it, between Pedal cal and About, and press to open it):
+
+| On the screen | Key | |
+|---|---|---|
+| Pickup | `pickup_enabled` | on / off |
+| Pickup light | `pickup_indicator` | on / off |
+| Reset to config | | removes every change made on the device |
+
+Inside the page, turn to choose a line and press to change it: an on / off setting changes at once. A long press leaves the page. **Reset to config** asks first: the bottom line says `push again to confirm`; press again to do it, or turn or long-press to cancel.
+
+`config.json` gives every setting its starting value. A value you change on the device overrides it, is kept in a small file on the controller, `/settings.json`, and survives uploading a new `config.json`. Only the settings you have changed are kept there, so the others go on following `config.json`. A `*` before a value on the page means the device, not `config.json`, decides it. Setting a value back to what `config.json` says removes its `*`, and **Reset to config** removes them all (and the file), so `config.json` decides everything again.
+
+`/settings.json` uses the same key names as `config.json`, for example `{"pickup_enabled":false}`. Keys the firmware does not know are ignored, and a file it cannot read is ignored as a whole (the USB serial log says so) until a setting is next changed on the device. The file can also be removed from a computer: `~/.platformio/penv/bin/python tools/density_config.py rm /settings.json`, then restart the controller (`density_config.py reboot`).
 
 ## Built-in setup (no file, or a broken file)
 

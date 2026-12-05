@@ -184,6 +184,11 @@ while the firmware keeps a filesystem it can write. Sources:
 https://arduino-pico.readthedocs.io/en/latest/singlefile.html and
 https://arduino-pico.readthedocs.io/en/latest/fatfsusb.html.
 
+Settings changed on the controller's own Settings page (pickup on/off, pickup light) are kept
+in `/settings.json` and override the same keys in `config.json`, also after a new upload
+(CONFIG.md, "Settings on the device"). To go back to `config.json`'s values, use Reset to
+config on that page, or `density_config.py rm /settings.json` and restart the board.
+
 The serial protocol is documented at the top of `src/board/density_proto/console.cpp`. Every
 command and reply line starts with `@`, so log lines can be mixed in.
 

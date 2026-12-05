@@ -39,6 +39,10 @@ public:
     // or it is not readable.
     bool loadCalibration() { return cal_.load(); }
 
+    // The device settings the Settings page shows and changes (settings.h). Null (the
+    // default) = none: the page says so and cannot be opened.
+    void setSettings(Settings* s) { settings_.setSettings(s); }
+
     // Names sent by the host (LiveLink). Null (the default) = none: display 1 never shows them.
     void setLabels(const LabelStore* s) { live_.setLabels(s); }
 
@@ -56,10 +60,11 @@ public:
     const CalibrationPage& calibrationPage() const { return cal_; }
     const LevelsPage& levelsPage() const { return levels_; }
     const AboutPage& aboutPage() const { return about_; }
+    const SettingsPage& settingsPage() const { return settings_; }
     const LiveView& liveView() const { return live_; }
 
     // Page indices, in browsing order.
-    enum : uint8_t { kBanks = 0, kLevels, kCalibration, kAbout, kNumPages };
+    enum : uint8_t { kBanks = 0, kLevels, kCalibration, kSettings, kAbout, kNumPages };
 
 private:
     // The one place that decides what display 1 shows.
@@ -81,6 +86,7 @@ private:
     BanksPage banks_;
     LevelsPage levels_;
     CalibrationPage cal_;
+    SettingsPage settings_;
     AboutPage about_;
     BankNameView bankName_;
     LiveView live_;

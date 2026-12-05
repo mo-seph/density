@@ -28,6 +28,14 @@
 //     >= 1 - 2*tol) has reached any stored value at or beyond that end (stored <= position,
 //     or stored >= position), so a pot that cannot quite reach its calibrated end can
 //     still pick up 0 or 127.
+//   - Global switch (Config::pickupEnabled, config "pickup_enabled", and the device
+//     setting of the same name via setPickupEnabled): when off, every control behaves as in
+//     jump mode, whatever its group says; the groups' modes are kept, so switching it back on
+//     restores them. Switching it either way re-evaluates every control as a bank change
+//     does: off releases a control that was waiting (picked up at once; as after a suspend
+//     it sends nothing until it moves beyond its dead band, then its own value); on makes a control whose position is away from its stored value
+//     (e.g. the host changed it meanwhile) wait for pickup again. Nothing is sent by the
+//     switch itself.
 //   - Jump mode: always reported as picked up. The 7-bit state is reset to the stored value
 //     on a bank change, so the first touch that moves beyond the dead band sends the
 //     physical value; a bank change alone sends nothing.
@@ -92,11 +100,13 @@ public:
     void setBank(BankId b) override;
     void setCalibration(AnalogId a, AnalogCal cal) override;
     void suspend(AnalogId a, bool suspended) override;
+    void setPickupEnabled(bool on) override;
 
     // Extras (not in EngineView).
     // True once the boot window has ended.
     bool booted() const { return booted_; }
     float pickupTolerance() const { return tol_; }
+    bool pickupEnabled() const { return pickupOn_; }
     // Last 7-bit value sent/received for a control in the current bank.
     uint8_t value7(AnalogId a) const;
     bool suspended(AnalogId a) const { return a < kMaxAnalog && suspended_[a]; }
@@ -125,6 +135,7 @@ private:
     uint8_t nAnalog_ = 0, nPads_ = 0, nBanks_ = 1;
     BankId bank_ = 0;
     float tol_ = 0.03f;
+    bool pickupOn_ = true;   // the global switch; false = every control as in jump mode
     bool bootStarted_ = false;
     bool booted_ = false;
     uint32_t bootStartUs_ = 0;

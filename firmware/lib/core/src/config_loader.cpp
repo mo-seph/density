@@ -160,7 +160,7 @@ bool Loader::load(JsonObjectConst root) {
 
 bool Loader::topLevel(JsonObjectConst root) {
     static const char* const keys[] = {"name", "midi_channel", "led_brightness", "pickup_tolerance",
-                                       "boot_animation", "pickup_indicator", "live_labels", "live_display", "banks", "filter",
+                                       "pickup_enabled", "boot_animation", "pickup_indicator", "live_labels", "live_display", "banks", "filter",
                                        "calibration", "groups", nullptr};
     where_.clear();
     if (!onlyKeys(root, keys, "top-level setting")) return false;
@@ -191,6 +191,11 @@ bool Loader::topLevel(JsonObjectConst root) {
             return fail(fmt("'pickup_tolerance' is %s, too small: must be at least %s, or a control may never pick up",
                             numStr(f).c_str(), numStr(kMinPickupTolerance).c_str()));
         cfg_.pickupTolerance = f;
+    }
+    if (!root["pickup_enabled"].isNull()) {
+        bool b;
+        if (!boolean(root["pickup_enabled"], "pickup_enabled", b)) return false;
+        cfg_.pickupEnabled = b;
     }
     if (!root["boot_animation"].isNull()) {
         bool b;
@@ -773,6 +778,7 @@ void defaultConfig(const HardwareInfo& hw, Config& out) {
     }
     out.ledBrightness = 0.5f;
     out.pickupTolerance = 0.03f;
+    out.pickupEnabled = true;
     out.bootAnimation = true;
     out.pickupIndicator = true;
     for (auto& c : out.cal) c = AnalogCal{};

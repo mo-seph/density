@@ -104,6 +104,7 @@ public:
     bool sysexAccept = true;   // false: midiSendSysEx refuses, as a board with USB not connected
 
     std::map<std::string, std::string> files;
+    int fileWrites = 0, fileRemoves = 0;   // successful writeFile / removeFile calls
     std::vector<std::string> logs;
     bool echoLog = false;   // also print log() to stdout
 
@@ -186,6 +187,12 @@ public:
     }
     bool writeFile(const char* path, const std::string& data) override {
         files[path] = data;
+        ++fileWrites;
+        return true;
+    }
+    bool removeFile(const char* path) override {
+        if (!files.erase(path)) return false;
+        ++fileRemoves;
         return true;
     }
     void log(const char* msg) override {

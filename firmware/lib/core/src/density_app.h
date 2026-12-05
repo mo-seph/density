@@ -8,6 +8,7 @@
 #include "engine.h"
 #include "led_engine.h"
 #include "live_link.h"
+#include "settings.h"
 #include "ui.h"
 #include <memory>
 #include <string>
@@ -19,7 +20,8 @@ public:
     explicit App(Hal& hal) : hal_(hal) {}
 
     // Reads /config.json (built-in defaults if it is missing or invalid; the reason is
-    // logged and shown on the About page), then /cal.json.
+    // logged and shown on the About page), then /cal.json, then /settings.json (device
+    // settings that override config.json's values: settings.h).
     void setup();
     // One loop pass: poll hardware, run engine, take names from Live (LiveLink), LEDs, UI. Until the start-up rainbow
     // (boot_animation.h; config "boot_animation") has run, it drives the LEDs instead of
@@ -32,6 +34,8 @@ public:
     Engine& engine() { return *engine_; }
     Ui& ui() { return *ui_; }
     LiveLink& live() { return *live_; }
+    Settings& settings() { return *settings_; }
+    // The Config in force: config.json's, with any device settings applied.
     const Config& config() const { return cfg_; }
     const std::string& message() const { return message_; }
 
@@ -46,6 +50,7 @@ private:
     std::unique_ptr<BootAnimation> bootAnim_;
     std::unique_ptr<Ui> ui_;
     std::unique_ptr<LiveLink> live_;
+    std::unique_ptr<Settings> settings_;
 };
 
 }  // namespace density

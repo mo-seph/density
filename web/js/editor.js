@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 
 // Canonical key order per object, for placing keys the form adds (CONFIG.md order).
 const ORDER = {
-    top: ['name', 'midi_channel', 'led_brightness', 'pickup_tolerance', 'boot_animation', 'pickup_indicator', 'live_labels', 'live_display', 'banks', 'filter', 'calibration', 'groups'],
+    top: ['name', 'midi_channel', 'led_brightness', 'pickup_tolerance', 'pickup_enabled', 'boot_animation', 'pickup_indicator', 'live_labels', 'live_display', 'banks', 'filter', 'calibration', 'groups'],
     bank: ['name', 'hue'],
     filter: ['knob', 'fader', 'pedal'],
     filterKind: ['smoothing', 'deadband', 'settle_ms'],
@@ -411,8 +411,9 @@ export class Editor {
                 this.num('MIDI channel', ['midi_channel'], { min: 1, max: 16, int: true, def: 1, title: 'Channel (1-16) for everything that does not set its own' }),
                 this.num('LED brightness', ['led_brightness'], { min: 0, max: 1, step: 0.05, def: 0.5, title: 'Overall light level, 0 to 1' }),
                 this.num('Pickup tolerance', ['pickup_tolerance'], { min: 0.012, max: 0.5, step: 0.005, def: 0.03, title: 'How close (fraction of travel) a control must come to its stored value to be picked up. 0.012 to 0.5' }),
+                this.bool('Pickup switch', ['pickup_enabled'], { def: 'true', title: 'The pickup switch for the whole controller. Off: every control sends as soon as it moves, as if its group were in jump mode, and no pad blinks. On: each group follows its own pickup setting. Can be overridden on the device\'s Settings page' }),
                 this.bool('Start-up rainbow', ['boot_animation'], { def: 'true', title: 'A block of rainbow colour runs once along the pads when the controller starts' }),
-                this.bool('Pickup indicator', ['pickup_indicator'], { def: 'true', title: 'A pad blinks red (turn down) or blue (turn up) while its knob waits to be picked up. Off: no blinking, the pad shows its normal light; pickup still applies' }),
+                this.bool('Pickup indicator', ['pickup_indicator'], { def: 'true', title: 'A pad blinks red (turn down) or blue (turn up) while its knob waits to be picked up. Off: no blinking, the pad shows its normal light; pickup still applies. Can be overridden on the device\'s Settings page' }),
                 this.bool('Names from Live', ['live_labels'], { def: 'true', title: 'Show the device, parameter and value names the Live script sends (LIVE_SYSEX.md) on display 2. Off: ignore them; display 2 works as without Live' }))));
 
         // banks

@@ -253,6 +253,29 @@ void test_pickup_indicator_key() {
     TEST_ASSERT_TRUE(cfg.pickupIndicator);   // a failed load leaves the default
 }
 
+// Top-level "pickup_enabled" is the global switch (also a device setting); the per-group
+// "pickup" key is a different thing and keeps its own values.
+void test_pickup_enabled_key() {
+    defaultConfig(hw, cfg);
+    TEST_ASSERT_TRUE(cfg.pickupEnabled);   // on by default: today's behaviour
+    TEST_ASSERT_TRUE_MESSAGE(load(R"({ "pickup_enabled": false })"), err.c_str());
+    TEST_ASSERT_FALSE(cfg.pickupEnabled);
+    TEST_ASSERT_TRUE_MESSAGE(load(R"({ "pickup_enabled": true })"), err.c_str());
+    TEST_ASSERT_TRUE(cfg.pickupEnabled);
+    TEST_ASSERT_TRUE_MESSAGE(load("{}"), err.c_str());
+    TEST_ASSERT_TRUE(cfg.pickupEnabled);
+    TEST_ASSERT_FALSE(load(R"({ "pickup_enabled": "off" })"));
+    TEST_ASSERT_EQUAL_STRING("'pickup_enabled' must be true or false", err.c_str());
+    TEST_ASSERT_TRUE(cfg.pickupEnabled);   // a failed load leaves the default
+    // The group key is unchanged: a string, and a top-level "pickup" is still unknown.
+    TEST_ASSERT_TRUE_MESSAGE(load(R"({ "pickup_enabled": false, "groups": [
+        {"controls":"knob1","pickup":"pickup","send":{"type":"cc","first":16}}] })"), err.c_str());
+    TEST_ASSERT_FALSE(cfg.pickupEnabled);
+    TEST_ASSERT_EQUAL(int(PickupMode::Pickup), int(cfg.analog[0][0].pickup));
+    TEST_ASSERT_FALSE(load(R"({ "pickup": false })"));
+    TEST_ASSERT_EQUAL_STRING("unknown top-level setting 'pickup'", err.c_str());
+}
+
 // ---------------------------------------------------------------- selectors and numbering
 
 void test_parse_selector() {
@@ -566,6 +589,7 @@ int main(int, char**) {
     RUN_TEST(test_failure_leaves_default);
     RUN_TEST(test_boot_animation_key);
     RUN_TEST(test_pickup_indicator_key);
+    RUN_TEST(test_pickup_enabled_key);
     RUN_TEST(test_parse_selector);
     RUN_TEST(test_selector_array_in_group);
     RUN_TEST(test_one_based_banks_and_first_bank);

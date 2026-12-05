@@ -97,6 +97,9 @@ public:
     // Small files on the board's flash. Paths start with '/'.
     virtual bool readFile(const char* path, std::string& out) = 0;
     virtual bool writeFile(const char* path, const std::string& data) = 0;
+    // Delete a file. False if it could not be removed (or did not exist). The default is for
+    // a board that cannot delete: callers then fall back to writing an empty file.
+    virtual bool removeFile(const char* path) { (void)path; return false; }
 
     // Debug text (USB serial on a board, stdout in tests).
     virtual void log(const char* msg) = 0;

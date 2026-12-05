@@ -19,7 +19,7 @@ Ui::Ui(Hal& hal, EngineView& engine)
       about_(hal, engine),
       bankName_(engine),
       live_(hal, engine),
-      pages_{&banks_, &levels_, &cal_, &about_} {}
+      pages_{&banks_, &levels_, &cal_, &settings_, &about_} {}
 
 // Display 1 policy: the names from Live when the current bank has any; otherwise Levels next
 // to the Banks page, and the bank name large next to any other page.

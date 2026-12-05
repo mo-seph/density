@@ -330,6 +330,142 @@ void CalibrationPage::draw(Display& d, int16_t height) const {
     }
 }
 
+// ---------------------------------------------------------------- Settings
+
+namespace {
+constexpr int16_t kSettingsTop = 20;      // first list line, under the size-2 title
+constexpr size_t kValueCols = 8;          // value field at the right: "*" + up to 6 + room
+}  // namespace
+
+const char* SettingsPage::editHint() const {
+    if (!s_ || sel_ >= s_->count()) return "hold:back";
+    if (editing_) return "push:set hold:cancel";
+    if (confirming_) return "push again to confirm";
+    switch (s_->def(sel_).kind) {
+        case SettingKind::Bool: return "push:toggle hold:back";
+        case SettingKind::Choice: return "push:edit hold:back";
+        case SettingKind::Action: return "push:run hold:back";
+    }
+    return "hold:back";
+}
+
+void SettingsPage::onEnter() {
+    editing_ = confirming_ = false;
+    if (s_ && sel_ >= s_->count()) sel_ = 0;
+}
+
+void SettingsPage::onLeave() { editing_ = confirming_ = false; }
+
+void SettingsPage::onTurn(int steps) {
+    if (!s_) return;
+    if (editing_) {
+        const SettingDef& d = s_->def(sel_);
+        int v = pending_ + steps;
+        if (v < d.minValue) v = d.minValue;
+        if (v > d.maxValue) v = d.maxValue;
+        pending_ = static_cast<int16_t>(v);
+        return;
+    }
+    if (confirming_) {   // turning away cancels
+        confirming_ = false;
+        return;
+    }
+    int n = s_->count();
+    int v = sel_ + steps;
+    if (v > n - 1) v = n - 1;
+    if (v < 0) v = 0;
+    sel_ = static_cast<uint8_t>(v);
+}
+
+PageResult SettingsPage::onPress() {
+    if (!s_ || sel_ >= s_->count()) return PageResult::Leave;
+    const SettingDef& d = s_->def(sel_);
+    switch (d.kind) {
+        case SettingKind::Bool:
+            s_->set(sel_, s_->value(sel_) ? 0 : 1);
+            break;
+        case SettingKind::Choice:
+            if (!editing_) {
+                pending_ = s_->value(sel_);
+                editing_ = true;
+            } else {
+                s_->set(sel_, pending_);
+                editing_ = false;
+            }
+            break;
+        case SettingKind::Action:
+            if (!confirming_) {
+                confirming_ = true;
+            } else {
+                confirming_ = false;
+                s_->run(sel_);
+            }
+            break;
+    }
+    return PageResult::Stay;
+}
+
+PageResult SettingsPage::onLongPress() {
+    if (editing_ || confirming_) {   // cancel, stay on the page
+        editing_ = confirming_ = false;
+        return PageResult::Stay;
+    }
+    return PageResult::Leave;
+}
+
+uint32_t SettingsPage::contentKey() const {
+    uint32_t h = hashAdd(kHashSeed, sel_ | (editing_ << 8) | (confirming_ << 9));
+    if (!s_) return h;
+    h = hashAdd(h, s_->version());
+    h = hashAdd(h, static_cast<uint16_t>(pending_));
+    return h;
+}
+
+void SettingsPage::draw(Display& d, int16_t height) const {
+    d.text(0, 0, "Settings", 2);
+    if (!s_ || s_->count() == 0) {
+        d.text(0, kSettingsTop, "No settings");
+        return;
+    }
+    const uint8_t n = s_->count();
+    const size_t cols = static_cast<size_t>(d.width() / 6);
+    int rows = (height - kSettingsTop + 1) / kRow;
+    if (rows < 1) rows = 1;
+    // Scroll just enough to keep the selection in view.
+    if (sel_ < top_) top_ = sel_;
+    if (sel_ >= top_ + rows) top_ = static_cast<uint8_t>(sel_ - rows + 1);
+    if (top_ + rows > n) top_ = static_cast<uint8_t>(n > rows ? n - rows : 0);
+    char buf[40], label[24], val[16], field[16];
+    if (n > rows) {   // more lines than room: where we are, top right
+        snprintf(buf, sizeof buf, "%u/%u", sel_ + 1u, unsigned(n));
+        d.text(static_cast<int16_t>(d.width() - 6 * static_cast<int16_t>(strlen(buf))), 0, buf);
+    }
+    for (int r = 0; r < rows && top_ + r < n; ++r) {
+        const uint8_t i = static_cast<uint8_t>(top_ + r);
+        const SettingDef& def = s_->def(i);
+        const bool isAction = def.kind == SettingKind::Action;
+        fitText(label, sizeof label, def.label, isAction ? cols : Settings::kMaxLabel);
+        field[0] = 0;
+        if (!isAction) {
+            const bool edit = editing_ && i == sel_;
+            s_->valueText(i, edit ? pending_ : s_->value(i), val, sizeof val);
+            char v6[8];
+            fitText(v6, sizeof v6, val, 6);
+            if (edit) snprintf(field, sizeof field, "[%s]", v6);
+            else snprintf(field, sizeof field, "%s%s", s_->overridden(i) ? "*" : "", v6);
+        }
+        // label, padded, value at the right edge: one full-width line, so the highlight is a bar
+        size_t fl = strlen(field), ll = strlen(label);
+        if (fl > kValueCols) fl = kValueCols;
+        size_t len = 0;
+        for (; len < ll && len < cols && len + 1 < sizeof buf; ++len) buf[len] = label[len];
+        while (len + fl < cols && len + 1 < sizeof buf) buf[len++] = ' ';
+        for (size_t k = 0; k < fl && len + 1 < sizeof buf; ++k) buf[len++] = field[k];
+        buf[len] = 0;
+        d.text(0, static_cast<int16_t>(kSettingsTop + r * kRow), buf, 1, i == sel_);
+    }
+}
+
 // ---------------------------------------------------------------- About
 
 void AboutPage::setMessage(const char* s) {

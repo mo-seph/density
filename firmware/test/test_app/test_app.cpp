@@ -272,6 +272,253 @@ static void pickupIndicatorRun(bool indicator) {
 static void test_pickup_indicator_on_blinks() { pickupIndicatorRun(true); }
 static void test_pickup_indicator_off_keeps_pickup_without_blinking() { pickupIndicatorRun(false); }
 
+// ---------------------------------------------------------------- device settings
+
+// Knob 1 waits for pickup (its group says so), pad 1 under it lit static.
+static std::string settingsConfig(const char* top = "") {
+    std::string json = std::string(R"({"boot_animation": false, )") + top + R"( "groups":[
+        {"controls":"knob1","pickup":"pickup","send":{"type":"cc","first":16}},
+        {"pads":"pad1","action":"momentary","send":{"type":"note","first":36},"led":{"mode":"static","hue":120}}]})";
+    return json;
+}
+static void longHold(FakeHal& hal, App& app) {
+    hal.setEncoderPressed(0, true);  run(hal, app, Ui::kLongPressMs + 50);
+    hal.setEncoderPressed(0, false); run(hal, app, 20);
+}
+static void turnEnc(FakeHal& hal, App& app, int steps) { hal.turn(0, int8_t(steps)); run(hal, app, 5); }
+// From browsing: go to the Settings page and open it.
+static void openSettings(FakeHal& hal, App& app) {
+    while (app.ui().pageIndex() != Ui::kSettings) turnEnc(hal, app, 1);
+    encPress(hal, app);
+    TEST_ASSERT_TRUE(app.ui().editing());
+}
+// Pick knob 1 up where it is, let it settle, then the host moves its value to 0.
+static void hostMovesKnob1(FakeHal& hal, App& app) {
+    glide(hal, app, 0, hal.raw[0] + 100, 100);
+    run(hal, app, 500);
+    hal.injectCC(1, 16, 0);
+    run(hal, app, 20);
+}
+static int blinkCount(FakeHal& hal, App& app, int* litOut = nullptr) {
+    int lit = 0, dark = 0;
+    for (int i = 0; i < 40; ++i) {
+        run(hal, app, 15);
+        const Rgb c = hal.leds[0];
+        if (c.r + c.g + c.b == 0) ++dark; else ++lit;
+    }
+    if (litOut) *litOut = lit;
+    return dark;
+}
+
+static void test_settings_pickup_off_sends_at_once() {
+    FakeHal hal;
+    hal.files["/config.json"] = settingsConfig();
+    hal.setAllAnalog(2000);
+    App app(hal);
+    app.setup();
+    TEST_ASSERT_EQUAL_STRING("", app.message().c_str());
+    run(hal, app, 100);
+    hostMovesKnob1(hal, app);
+    TEST_ASSERT_FALSE(app.engine().analog(0).pickedUp);   // pickup on (config): waits
+    size_t before = hal.sent.size();
+    glide(hal, app, 0, 2300, 100);
+    TEST_ASSERT_EQUAL_MESSAGE(before, hal.sent.size(), "pickup on: nothing sent");
+
+    // Pickup off on the device: the waiting knob is released at once, without sending.
+    openSettings(hal, app);
+    before = hal.sent.size();
+    encPress(hal, app);
+    TEST_ASSERT_FALSE(app.engine().pickupEnabled());
+    TEST_ASSERT_TRUE(app.engine().analog(0).pickedUp);
+    TEST_ASSERT_EQUAL_MESSAGE(before, hal.sent.size(), "switching sends nothing");
+    TEST_ASSERT_EQUAL_STRING("{\"pickup_enabled\":false}\n", hal.files["/settings.json"].c_str());
+    // its next movement sends its own value
+    glide(hal, app, 0, 2500, 100);
+    const MidiMsg* m = lastSent(hal, MidiType::CC, 16);
+    TEST_ASSERT_NOT_NULL(m);
+    TEST_ASSERT_UINT8_WITHIN(2, app.engine().value7(0), m->value);
+    TEST_ASSERT_TRUE(m->value > 70);
+    // a host change no longer makes it wait
+    run(hal, app, 500);
+    hal.injectCC(1, 16, 0);
+    run(hal, app, 20);
+    TEST_ASSERT_TRUE(app.engine().analog(0).pickedUp);
+    before = hal.sent.size();
+    glide(hal, app, 0, 2700, 100);
+    TEST_ASSERT_TRUE_MESSAGE(hal.sent.size() > before, "pickup off: sends straight after a host change");
+    // The group's configured mode is untouched: switching back on, a knob away from its
+    // stored value (the host moved it meanwhile) waits again.
+    run(hal, app, 500);
+    hal.injectCC(1, 16, 0);
+    run(hal, app, 20);
+    TEST_ASSERT_TRUE(app.engine().analog(0).pickedUp);
+    encPress(hal, app);   // Pickup on again
+    TEST_ASSERT_TRUE(app.engine().pickupEnabled());
+    TEST_ASSERT_FALSE(app.engine().analog(0).pickedUp);
+    TEST_ASSERT_EQUAL(int(PickupMode::Pickup), int(app.config().analog[0][0].pickup));
+    TEST_ASSERT_EQUAL(0, (int)hal.files.count("/settings.json"));   // back to config: no file
+}
+
+static void test_settings_pickup_light_off_stops_blink() {
+    FakeHal hal;
+    hal.files["/config.json"] = settingsConfig();
+    hal.setAllAnalog(2000);
+    App app(hal);
+    app.setup();
+    run(hal, app, 100);
+    hostMovesKnob1(hal, app);
+    TEST_ASSERT_FALSE(app.engine().analog(0).pickedUp);
+    int lit = 0;
+    int dark = blinkCount(hal, app, &lit);
+    TEST_ASSERT_TRUE_MESSAGE(lit > 5 && dark > 5, "light on: blinks");
+    openSettings(hal, app);
+    turnEnc(hal, app, 1);
+    encPress(hal, app);   // Pickup light off
+    TEST_ASSERT_FALSE(app.config().pickupIndicator);
+    dark = blinkCount(hal, app, &lit);
+    TEST_ASSERT_EQUAL_MESSAGE(0, dark, "light off: the pad shows its static light");
+    TEST_ASSERT_FALSE(app.engine().analog(0).pickedUp);   // pickup itself unchanged
+    TEST_ASSERT_EQUAL_STRING("{\"pickup_indicator\":false}\n", hal.files["/settings.json"].c_str());
+}
+
+// config.json says one thing, /settings.json another: the device wins, and only for the
+// settings in the file. A new config changes the others.
+static void test_settings_precedence_over_config() {
+    FakeHal hal;
+    hal.files["/config.json"] = settingsConfig(R"("pickup_indicator": false, )");
+    hal.files["/settings.json"] = "{\"pickup_indicator\":true}\n";
+    {
+        App app(hal);
+        app.setup();
+        Settings& st = app.settings();
+        const int light = st.find("pickup_indicator"), pick = st.find("pickup_enabled");
+        TEST_ASSERT_TRUE(light >= 0 && pick >= 0);
+        TEST_ASSERT_TRUE(app.config().pickupIndicator);          // device: on
+        TEST_ASSERT_TRUE(st.overridden(light));
+        TEST_ASSERT_EQUAL(0, st.configValue(light));             // config: off
+        TEST_ASSERT_TRUE(app.engine().pickupEnabled());          // untouched: config's default
+        TEST_ASSERT_FALSE(st.overridden(pick));
+        openSettings(hal, app);
+        run(hal, app, 100);
+        TEST_ASSERT_TRUE_MESSAGE(hal.fakeDisplay(0).shows("Pickup light      *on"), hal.fakeDisplay(0).allText().c_str());
+        TEST_ASSERT_TRUE(hal.fakeDisplay(0).shows("Pickup             on"));   // no '*'
+    }
+    // A new config upload: pickup now off in config.json. The override survives; the
+    // untouched setting follows the new config.
+    hal.files["/config.json"] = settingsConfig(R"("pickup_indicator": false, "pickup_enabled": false, )");
+    {
+        App app(hal);
+        app.setup();
+        TEST_ASSERT_TRUE(app.config().pickupIndicator);
+        TEST_ASSERT_FALSE(app.engine().pickupEnabled());
+        TEST_ASSERT_FALSE(app.settings().overridden(app.settings().find("pickup_enabled")));
+        TEST_ASSERT_EQUAL_STRING("{\"pickup_indicator\":true}\n", hal.files["/settings.json"].c_str());
+    }
+}
+
+static void test_settings_reset_to_config() {
+    FakeHal hal;
+    hal.files["/config.json"] = settingsConfig();
+    hal.files["/settings.json"] = "{\"pickup_enabled\":false,\"pickup_indicator\":false}";
+    App app(hal);
+    app.setup();
+    TEST_ASSERT_FALSE(app.engine().pickupEnabled());
+    TEST_ASSERT_FALSE(app.config().pickupIndicator);
+    openSettings(hal, app);
+    turnEnc(hal, app, 2);
+    encPress(hal, app);
+    TEST_ASSERT_EQUAL(1, (int)hal.files.count("/settings.json"));   // one press: only asks
+    longHold(hal, app);                                              // cancel
+    TEST_ASSERT_TRUE(app.ui().editing());
+    TEST_ASSERT_EQUAL(1, (int)hal.files.count("/settings.json"));
+    encPress(hal, app);
+    encPress(hal, app);                                              // asked and confirmed
+    TEST_ASSERT_EQUAL(0, (int)hal.files.count("/settings.json"));
+    TEST_ASSERT_TRUE(app.engine().pickupEnabled());
+    TEST_ASSERT_TRUE(app.config().pickupIndicator);
+    TEST_ASSERT_FALSE(app.settings().anyOverridden());
+}
+
+static void test_settings_file_unknown_and_corrupt() {
+    {   // unknown keys (a newer firmware's) are ignored; known ones still apply
+        FakeHal hal;
+        hal.files["/config.json"] = settingsConfig();
+        hal.files["/settings.json"] = R"({"future_mode":"wild","levels":[1,2],"pickup_enabled":false,"n":{"a":1}})";
+        App app(hal);
+        app.setup();
+        TEST_ASSERT_FALSE(app.engine().pickupEnabled());
+        TEST_ASSERT_TRUE(app.config().pickupIndicator);
+        TEST_ASSERT_EQUAL_STRING("", app.message().c_str());
+    }
+    {   // a known key with a value it cannot take is skipped, and logged
+        FakeHal hal;
+        hal.files["/config.json"] = settingsConfig();
+        hal.files["/settings.json"] = R"({"pickup_enabled":"no","pickup_indicator":false})";
+        App app(hal);
+        app.setup();
+        TEST_ASSERT_TRUE(app.engine().pickupEnabled());
+        TEST_ASSERT_FALSE(app.config().pickupIndicator);
+        bool logged = false;
+        for (auto& l : hal.logs) logged = logged || l.find("'pickup_enabled' ignored") != std::string::npos;
+        TEST_ASSERT_TRUE(logged);
+    }
+    {   // a corrupt file: ignored as a whole, said in the log; config.json decides
+        FakeHal hal;
+        hal.files["/config.json"] = settingsConfig(R"("pickup_enabled": false, )");
+        hal.files["/settings.json"] = "{\"pickup_enabled\":tr";
+        App app(hal);
+        app.setup();
+        TEST_ASSERT_EQUAL(int(Settings::LoadResult::Unreadable), int(app.settings().load()));
+        TEST_ASSERT_FALSE(app.engine().pickupEnabled());
+        TEST_ASSERT_FALSE(app.settings().anyOverridden());
+        bool logged = false;
+        for (auto& l : hal.logs) logged = logged || l.rfind("settings.json: not readable", 0) == 0;
+        TEST_ASSERT_TRUE(logged);
+        TEST_ASSERT_EQUAL_STRING("", app.message().c_str());   // like a bad /cal.json: not on the screen
+        // the next change on the device replaces it with a good one
+        openSettings(hal, app);
+        encPress(hal, app);
+        TEST_ASSERT_EQUAL_STRING("{\"pickup_enabled\":true}\n", hal.files["/settings.json"].c_str());
+    }
+}
+
+static void test_settings_no_write_when_nothing_changed() {
+    FakeHal hal;
+    hal.files["/config.json"] = settingsConfig();
+    hal.setAllAnalog(2000);
+    App app(hal);
+    app.setup();
+    run(hal, app, 200);
+    TEST_ASSERT_EQUAL(0, hal.fileWrites);
+    openSettings(hal, app);
+    turnEnc(hal, app, 1);
+    turnEnc(hal, app, -1);
+    longHold(hal, app);
+    TEST_ASSERT_EQUAL(0, hal.fileWrites);
+    // Reset to config with nothing to reset: no write, no remove
+    TEST_ASSERT_TRUE(app.settings().resetToConfig());
+    TEST_ASSERT_EQUAL(0, hal.fileWrites);
+    TEST_ASSERT_EQUAL(0, hal.fileRemoves);
+    // setting the value already in force writes nothing
+    TEST_ASSERT_TRUE(app.settings().set(0, app.settings().value(0)));
+    TEST_ASSERT_EQUAL(0, hal.fileWrites);
+    // one real change: one write
+    TEST_ASSERT_TRUE(app.settings().set(0, 0));
+    TEST_ASSERT_EQUAL(1, hal.fileWrites);
+}
+
+// With no /settings.json and the default config, nothing about MIDI changes: the switch
+// starts on and each group's mode applies (the other pickup tests cover the behaviour).
+static void test_settings_defaults_keep_behaviour() {
+    FakeHal hal;
+    App app(hal);
+    app.setup();
+    TEST_ASSERT_TRUE(app.engine().pickupEnabled());
+    TEST_ASSERT_TRUE(app.config().pickupIndicator);
+    TEST_ASSERT_FALSE(app.settings().anyOverridden());
+    TEST_ASSERT_EQUAL(0, (int)hal.files.count("/settings.json"));
+}
+
 static void test_example_config_end_to_end() {
     std::string json = readExample();
     TEST_ASSERT_FALSE_MESSAGE(json.empty(), "hardware/density-proto/board/config.json not found");
@@ -512,6 +759,13 @@ int main() {
     RUN_TEST(test_pickup_indicator_on_blinks);
     RUN_TEST(test_pickup_indicator_off_keeps_pickup_without_blinking);
     RUN_TEST(test_calibration_file_is_applied_at_start);
+    RUN_TEST(test_settings_pickup_off_sends_at_once);
+    RUN_TEST(test_settings_pickup_light_off_stops_blink);
+    RUN_TEST(test_settings_precedence_over_config);
+    RUN_TEST(test_settings_reset_to_config);
+    RUN_TEST(test_settings_file_unknown_and_corrupt);
+    RUN_TEST(test_settings_no_write_when_nothing_changed);
+    RUN_TEST(test_settings_defaults_keep_behaviour);
     RUN_TEST(test_boot_rainbow_runs_once_on_prototype);
     RUN_TEST(test_boot_rainbow_hands_over_cleanly);
     RUN_TEST(test_boot_rainbow_midi_still_works);

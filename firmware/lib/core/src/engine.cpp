@@ -21,6 +21,7 @@ Engine::Engine(Hal& hal, const Config& cfg) : hal_(hal), cfg_(cfg) {
     nPads_ = hw.numPads < kMaxPads ? hw.numPads : kMaxPads;
     nBanks_ = cfg_.numBanks < 1 ? 1 : (cfg_.numBanks > kMaxBanks ? kMaxBanks : cfg_.numBanks);
     tol_ = cfg_.pickupTolerance >= kMinPickupTolerance ? cfg_.pickupTolerance : kMinPickupTolerance;
+    pickupOn_ = cfg_.pickupEnabled;
     for (AnalogId a = 0; a < nAnalog_; ++a) {
         const FilterParams& fp = cfg_.filter[uint8_t(hw.kindOf(a))];
         filter_[a].configure(fp, cfg_.cal[a], cfg_.analog[a][0].invert);
@@ -140,7 +141,7 @@ void Engine::evaluatePickup(AnalogId a) {
     const float p = filter_[a].position();
     q_[a] = stored7_[a][slot];
     prevPos_[a] = p;
-    if (abind(a).pickup == PickupMode::Jump)
+    if (!pickupOn_ || abind(a).pickup == PickupMode::Jump)
         pickedUp_[a] = true;
     else
         pickedUp_[a] = reachedStored(p, stored_[a][slot]);
@@ -230,6 +231,22 @@ void Engine::setBank(BankId b) {
     for (AnalogId a = 0; a < nAnalog_; ++a) {
         filter_[a].setInvert(abind(a).invert);
         evaluatePickup(a);
+    }
+}
+
+void Engine::setPickupEnabled(bool on) {
+    if (on == pickupOn_) return;
+    pickupOn_ = on;
+    if (!booted_) return;   // finishBoot picks every control up anyway
+    for (AnalogId a = 0; a < nAnalog_; ++a) {
+        const bool was = pickedUp_[a];
+        evaluatePickup(a);
+        // Released by the switch: like the end of a suspend, the switch is not a touch, so
+        // nothing is sent until the control moves again (it may still be settling).
+        if (!was && pickedUp_[a]) {
+            awaitMove_[a] = true;
+            resumePos_[a] = filter_[a].target();
+        }
     }
 }
 

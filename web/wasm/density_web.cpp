@@ -247,6 +247,7 @@ public:
         files[path] = data;
         return true;
     }
+    bool removeFile(const char* path) override { return path && files.erase(path) > 0; }
     void log(const char* msg) override {
         if (logs.size() >= 1000) logs.erase(logs.begin(), logs.begin() + 200);
         logs.push_back(msg ? msg : "");
@@ -382,8 +383,8 @@ API const char* dm_file_list() {   // one path per line
     return ret(out);
 }
 
-// Start (or restart) the device: like power-on. Reads /config.json and /cal.json from the
-// simulated flash, exactly as the board does.
+// Start (or restart) the device: like power-on. Reads /config.json, /cal.json and
+// /settings.json from the simulated flash, exactly as the board does.
 API void dm_boot() {
     Sim& s = sim();
     s.app.reset();

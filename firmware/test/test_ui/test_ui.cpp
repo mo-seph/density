@@ -42,6 +42,9 @@ struct FakeEngine : EngineView {
     }
     void setCalibration(AnalogId a, AnalogCal c) override { calCalls.push_back({a, c}); }
     void suspend(AnalogId a, bool s) override { suspended[a] = s; ++suspendCalls; }
+    bool pickupOn = true;
+    int pickupCalls = 0;
+    void setPickupEnabled(bool on) override { pickupOn = on; ++pickupCalls; }
 };
 
 // ---------------------------------------------------------------- fixture
@@ -112,7 +115,7 @@ void test_starts_on_banks_browsing() {
 void test_turn_moves_between_pages_and_wraps() {
     turn(1);
     TEST_ASSERT_EQUAL(Ui::kLevels, ui_->pageIndex());
-    turn(2);
+    turn(3);
     TEST_ASSERT_EQUAL(Ui::kAbout, ui_->pageIndex());
     turn(1);
     TEST_ASSERT_EQUAL(Ui::kBanks, ui_->pageIndex());
@@ -557,6 +560,269 @@ void test_about_shows_info_and_message() {
     for (auto& t : d0().textItems) TEST_ASSERT_TRUE_MESSAGE(t.s.size() <= 21, t.s.c_str());
 }
 
+// ---------------------------------------------------------------- settings
+
+// Display 0 as text, one entry per drawn string, top to bottom: "y=20 >Pickup   on<" where
+// > < mark inverted text. Handy for assertions and for seeing the page.
+static std::string screen() {
+    std::string out;
+    for (auto& t : d0().textItems) {
+        char head[24];
+        snprintf(head, sizeof head, "y=%-2d x=%-3d s%u ", t.y, t.x, t.size);
+        out += head;
+        out += t.inverted ? ">" : "|";
+        out += t.s;
+        out += t.inverted ? "<" : "|";
+        out += '\n';
+    }
+    return out;
+}
+// The list line at row r (0 = first under the title), or "" if none.
+static std::string settingsLine(int r) {
+    for (auto& t : d0().textItems)
+        if (t.y == 20 + 9 * r && t.size == 1) return t.s;
+    return "";
+}
+static bool settingsLineInverted(int r) {
+    for (auto& t : d0().textItems)
+        if (t.y == 20 + 9 * r && t.size == 1) return t.inverted;
+    return false;
+}
+static bool hintShows(const char* s) {
+    for (auto& t : d0().textItems)
+        if (t.y == 56 && t.s.find(s) != std::string::npos) return true;
+    return false;
+}
+
+// A table with every kind of entry, for the parts the built-in one does not use yet.
+static const char* const kSpeedNames[] = {"slow", "mid", "fast"};
+static int16_t g_speed = -1;
+static int16_t flagFromConfig(const Config& c) { return c.pickupIndicator ? 1 : 0; }
+static void applyFlag(Config& c, EngineView&, int16_t v) { c.pickupIndicator = v != 0; }
+static int16_t speedFromConfig(const Config&) { return 1; }
+static void applySpeed(Config&, EngineView&, int16_t v) { g_speed = v; }
+static int16_t countFromConfig(const Config&) { return 5; }
+static void applyNothing(Config&, EngineView&, int16_t) {}
+static void runReset(Settings& s) { s.resetToConfig(); }
+static const SettingDef kTestTable[] = {
+    {"flag", "Flag", SettingKind::Bool, 0, 1, nullptr, flagFromConfig, applyFlag, nullptr},
+    {"speed", "Speed", SettingKind::Choice, 0, 2, kSpeedNames, speedFromConfig, applySpeed, nullptr},
+    {"count", "A long label here", SettingKind::Choice, 1, 9, nullptr, countFromConfig, applyNothing, nullptr},
+    {"b", "B", SettingKind::Bool, 0, 1, nullptr, flagFromConfig, applyNothing, nullptr},
+    {"c", "C", SettingKind::Bool, 0, 1, nullptr, flagFromConfig, applyNothing, nullptr},
+    {"reset", "Reset to config", SettingKind::Action, 0, 0, nullptr, nullptr, nullptr, runReset},
+};
+
+void test_settings_page_in_order_and_needs_settings() {
+    TEST_ASSERT_EQUAL(Ui::kCalibration + 1, Ui::kSettings);
+    TEST_ASSERT_EQUAL(Ui::kSettings + 1, Ui::kAbout);
+    TEST_ASSERT_EQUAL(5, ui_->pageCount());
+    gotoPage(Ui::kSettings);
+    settle();
+    TEST_ASSERT_TRUE_MESSAGE(d0().shows("<Settings>"), screen().c_str());
+    // no Settings object: says so, cannot be opened
+    TEST_ASSERT_TRUE(d0().shows("No settings"));
+    TEST_ASSERT_TRUE(d0().shows("turn:page"));
+    press();
+    TEST_ASSERT_FALSE(ui_->editing());
+    Settings st(*hal, eng->cfg, *eng);
+    ui_->setSettings(&st);
+    settle();
+    TEST_ASSERT_TRUE(d0().shows("push:open"));
+    press();
+    TEST_ASSERT_TRUE(ui_->editing());
+    TEST_ASSERT_EQUAL(Ui::kSettings, ui_->pageIndex());
+    longPress();
+    TEST_ASSERT_FALSE(ui_->editing());
+    ui_->setSettings(nullptr);
+}
+
+void test_settings_list_navigation_clamps() {
+    Settings st(*hal, eng->cfg, *eng);
+    ui_->setSettings(&st);
+    gotoPage(Ui::kSettings);
+    press();
+    settle();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("Pickup             on", settingsLine(0).c_str(), screen().c_str());
+    TEST_ASSERT_EQUAL_STRING("Pickup light       on", settingsLine(1).c_str());
+    TEST_ASSERT_EQUAL_STRING("Reset to config      ", settingsLine(2).c_str());
+    TEST_ASSERT_TRUE(settingsLineInverted(0));
+    TEST_ASSERT_TRUE(hintShows("push:toggle hold:back"));
+    turn(-1);
+    TEST_ASSERT_EQUAL(0, ui_->settingsPage().selected());
+    turn(1);
+    TEST_ASSERT_EQUAL(1, ui_->settingsPage().selected());
+    turn(5);
+    TEST_ASSERT_EQUAL(2, ui_->settingsPage().selected());   // clamped, no wrap
+    turn(1);
+    TEST_ASSERT_EQUAL(2, ui_->settingsPage().selected());
+    TEST_ASSERT_EQUAL(Ui::kSettings, ui_->pageIndex());     // turning inside never changes page
+    settle();
+    TEST_ASSERT_TRUE(settingsLineInverted(2));
+    TEST_ASSERT_FALSE(settingsLineInverted(0));
+    TEST_ASSERT_TRUE(hintShows("push:run hold:back"));
+    for (auto& t : d0().textItems) TEST_ASSERT_TRUE_MESSAGE(t.s.size() <= 21, t.s.c_str());
+    TEST_ASSERT_EQUAL(0, hal->fileWrites);   // looking writes nothing
+    longPress();
+    TEST_ASSERT_FALSE(ui_->editing());
+    TEST_ASSERT_EQUAL(0, hal->fileWrites);
+    ui_->setSettings(nullptr);
+}
+
+void test_settings_toggle_marks_override_and_saves() {
+    Settings st(*hal, eng->cfg, *eng);
+    ui_->setSettings(&st);
+    gotoPage(Ui::kSettings);
+    press();
+    press();   // Pickup: on -> off at once
+    TEST_ASSERT_TRUE(ui_->editing());   // still on the page
+    TEST_ASSERT_FALSE(eng->pickupOn);
+    TEST_ASSERT_FALSE(eng->cfg.pickupEnabled);
+    TEST_ASSERT_TRUE(st.overridden(0));
+    TEST_ASSERT_EQUAL_STRING("{\"pickup_enabled\":false}\n", hal->files["/settings.json"].c_str());
+    settle();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("Pickup           *off", settingsLine(0).c_str(), screen().c_str());
+    TEST_ASSERT_EQUAL_STRING("Pickup light       on", settingsLine(1).c_str());   // no '*': config decides
+    // Pickup light off as well: the file holds both
+    turn(1);
+    press();
+    TEST_ASSERT_FALSE(eng->cfg.pickupIndicator);
+    TEST_ASSERT_EQUAL_STRING("{\"pickup_enabled\":false,\"pickup_indicator\":false}\n", hal->files["/settings.json"].c_str());
+    // back to config's value: the override goes, and with no overrides left, the file
+    turn(-1);
+    press();
+    turn(1);
+    press();
+    TEST_ASSERT_TRUE(eng->pickupOn);
+    TEST_ASSERT_FALSE(st.anyOverridden());
+    TEST_ASSERT_EQUAL(0, hal->files.count("/settings.json"));
+    TEST_ASSERT_EQUAL(1, hal->fileRemoves);
+    settle();
+    TEST_ASSERT_EQUAL_STRING("Pickup             on", settingsLine(0).c_str());
+    TEST_ASSERT_EQUAL_STRING("Pickup light       on", settingsLine(1).c_str());
+    ui_->setSettings(nullptr);
+}
+
+void test_settings_choice_edit_set_and_cancel() {
+    g_speed = -1;
+    Settings st(*hal, eng->cfg, *eng, kTestTable, sizeof kTestTable / sizeof kTestTable[0]);
+    ui_->setSettings(&st);
+    gotoPage(Ui::kSettings);
+    press();
+    turn(1);   // Speed
+    settle();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("Speed             mid", settingsLine(1).c_str(), screen().c_str());
+    TEST_ASSERT_TRUE(hintShows("push:edit hold:back"));
+    TEST_ASSERT_EQUAL_STRING("A long labe.        5", settingsLine(2).c_str());   // label cut at 12
+    press();
+    TEST_ASSERT_TRUE(ui_->settingsPage().editingValue());
+    turn(5);   // clamped at the last value
+    settle();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("Speed          [fast]", settingsLine(1).c_str(), screen().c_str());
+    TEST_ASSERT_TRUE(hintShows("push:set hold:cancel"));
+    TEST_ASSERT_EQUAL(-1, g_speed);    // nothing applied while editing
+    longPress();                       // cancel: back to the list, still inside the page
+    TEST_ASSERT_TRUE(ui_->editing());
+    TEST_ASSERT_FALSE(ui_->settingsPage().editingValue());
+    TEST_ASSERT_EQUAL(1, st.value(1));
+    TEST_ASSERT_EQUAL(0, hal->fileWrites);
+    press();
+    turn(1);
+    press();                           // set
+    TEST_ASSERT_EQUAL(2, g_speed);
+    TEST_ASSERT_EQUAL(2, st.value(1));
+    TEST_ASSERT_EQUAL_STRING("{\"speed\":2}\n", hal->files["/settings.json"].c_str());
+    TEST_ASSERT_EQUAL(1, hal->fileWrites);
+    press();
+    press();                           // edit, confirm the same value: nothing written
+    TEST_ASSERT_EQUAL(1, hal->fileWrites);
+    settle();
+    TEST_ASSERT_EQUAL_STRING("Speed           *fast", settingsLine(1).c_str());
+    ui_->setSettings(nullptr);
+}
+
+void test_settings_list_scrolls() {
+    Settings st(*hal, eng->cfg, *eng, kTestTable, sizeof kTestTable / sizeof kTestTable[0]);
+    ui_->setSettings(&st);
+    gotoPage(Ui::kSettings);
+    press();
+    settle();
+    TEST_ASSERT_TRUE_MESSAGE(d0().shows("1/6"), screen().c_str());
+    TEST_ASSERT_EQUAL_STRING("Flag", settingsLine(0).substr(0, 4).c_str());
+    TEST_ASSERT_EQUAL_STRING("B", settingsLine(3).substr(0, 1).c_str());   // four lines fit above the hint
+    TEST_ASSERT_FALSE(d0().shows("C    "));
+    turn(10);
+    settle();
+    TEST_ASSERT_TRUE_MESSAGE(d0().shows("6/6"), screen().c_str());
+    TEST_ASSERT_EQUAL_STRING("A long", settingsLine(0).substr(0, 6).c_str());   // items 3-6 shown
+    TEST_ASSERT_EQUAL_STRING("Reset to config      ", settingsLine(3).c_str());
+    TEST_ASSERT_TRUE(settingsLineInverted(3));
+    turn(-1);   // moving back up inside the window does not scroll
+    settle();
+    TEST_ASSERT_EQUAL_STRING("A long", settingsLine(0).substr(0, 6).c_str());
+    TEST_ASSERT_TRUE(settingsLineInverted(2));
+    turn(-4);
+    settle();
+    TEST_ASSERT_EQUAL_STRING("Flag", settingsLine(0).substr(0, 4).c_str());
+    ui_->setSettings(nullptr);
+}
+
+void test_settings_reset_needs_confirmation() {
+    hal->files["/settings.json"] = "{\"pickup_enabled\":false,\"pickup_indicator\":false}";
+    Settings st(*hal, eng->cfg, *eng);
+    TEST_ASSERT_EQUAL(int(Settings::LoadResult::Loaded), int(st.load()));
+    TEST_ASSERT_FALSE(eng->pickupOn);
+    ui_->setSettings(&st);
+    gotoPage(Ui::kSettings);
+    press();
+    turn(2);   // Reset to config
+    press();
+    TEST_ASSERT_TRUE(ui_->settingsPage().confirming());
+    settle();
+    TEST_ASSERT_TRUE_MESSAGE(hintShows("push again to confirm"), screen().c_str());
+    turn(1);   // turning cancels (and does not move)
+    TEST_ASSERT_FALSE(ui_->settingsPage().confirming());
+    TEST_ASSERT_EQUAL(2, ui_->settingsPage().selected());
+    TEST_ASSERT_EQUAL(1, hal->files.count("/settings.json"));
+    press();
+    longPress();   // long press cancels, and stays on the page
+    TEST_ASSERT_FALSE(ui_->settingsPage().confirming());
+    TEST_ASSERT_TRUE(ui_->editing());
+    TEST_ASSERT_EQUAL(1, hal->files.count("/settings.json"));
+    TEST_ASSERT_TRUE(st.anyOverridden());
+    press();
+    press();   // confirmed
+    TEST_ASSERT_FALSE(ui_->settingsPage().confirming());
+    TEST_ASSERT_EQUAL(0, hal->files.count("/settings.json"));
+    TEST_ASSERT_FALSE(st.anyOverridden());
+    TEST_ASSERT_TRUE(eng->pickupOn);
+    TEST_ASSERT_TRUE(eng->cfg.pickupEnabled);
+    TEST_ASSERT_TRUE(eng->cfg.pickupIndicator);
+    settle();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("Pickup             on", settingsLine(0).c_str(), screen().c_str());
+    TEST_ASSERT_EQUAL_STRING("Pickup light       on", settingsLine(1).c_str());
+    ui_->setSettings(nullptr);
+}
+
+// Not a check so much as a picture: prints the page as drawn (run with -v to see it).
+void test_settings_page_picture() {
+    Settings st(*hal, eng->cfg, *eng);
+    ui_->setSettings(&st);
+    gotoPage(Ui::kSettings);
+    settle();
+    std::string browsing = screen();
+    press();
+    press();      // Pickup off
+    turn(2);
+    press();      // Reset to config, waiting for the second press
+    settle();
+    std::string inside = screen();
+    printf("\n--- Settings page, browsing ---\n%s--- inside: Pickup set off on the device, Reset selected and pressed once ---\n%s",
+           browsing.c_str(), inside.c_str());
+    TEST_ASSERT_TRUE(inside.find(">push again to confirm<") != std::string::npos);
+    ui_->setSettings(nullptr);
+}
+
 // ---------------------------------------------------------------- performance contract
 
 void test_at_most_one_flush_per_update() {
@@ -797,6 +1063,13 @@ int main(int, char**) {
     RUN_TEST(test_load_calibration_missing_or_bad);
     RUN_TEST(test_calibration_page_leave_unsuspends);
     RUN_TEST(test_calibration_tracks_spike_free_raw);
+    RUN_TEST(test_settings_page_in_order_and_needs_settings);
+    RUN_TEST(test_settings_list_navigation_clamps);
+    RUN_TEST(test_settings_toggle_marks_override_and_saves);
+    RUN_TEST(test_settings_choice_edit_set_and_cancel);
+    RUN_TEST(test_settings_list_scrolls);
+    RUN_TEST(test_settings_reset_needs_confirmation);
+    RUN_TEST(test_settings_page_picture);
     RUN_TEST(test_about_shows_info_and_message);
     RUN_TEST(test_about_shows_whole_config_error);
     RUN_TEST(test_about_too_long_message_shows_its_end);

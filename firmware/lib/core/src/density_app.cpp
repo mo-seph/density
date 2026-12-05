@@ -30,6 +30,10 @@ void App::setup() {
     bootAnim_.reset(new BootAnimation(hal_, hw.litPads(), cfg_.ledBrightness, cfg_.bootAnimation));
     ui_.reset(new Ui(hal_, *engine_));
     ui_->loadCalibration();
+    // Device settings last: they override config.json's values (settings.h).
+    settings_.reset(new Settings(hal_, cfg_, *engine_));
+    settings_->load();
+    ui_->setSettings(settings_.get());
     live_.reset(new LiveLink(hal_, cfg_.liveLabels, cfg_.numBanks));
     if (cfg_.liveLabels) ui_->setLabels(&live_->labels());
     ui_->setLiveOnFirst(cfg_.liveDisplay == 0);
