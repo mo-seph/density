@@ -5,7 +5,7 @@ ordering steps. All hardware is licensed CERN-OHL-P-2.0 (see [`../LICENSE`](../L
 
 | Board | Picture | Status | Folder |
 |---|---|---|---|
-| Density prototype, 125 x 130 mm ("Density Controller Test v0.1") | <img src="../docs/assets/density_proto_angle.jpg" width="240" alt="The finished prototype in its case"> | Manufactured and assembled by JLCPCB (2 boards, November 2026). Everything works; in daily use. | [`density-proto/`](density-proto/README.md) |
+| Density prototype, 125 x 130 mm ("Density Controller Test v0.1") | <img src="../docs/assets/density_proto_front.jpg" width="240" alt="The finished prototype in its case"> | Manufactured and assembled by JLCPCB (2 boards, November 2026). Everything works; in daily use. | [`density-proto/`](density-proto/README.md) |
 
 Density Large B3 (308 x 204 mm) is in development on the `dev` branch and has not been
 manufactured. It appears here only once it has been made and tested.

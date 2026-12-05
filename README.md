@@ -4,7 +4,7 @@ A USB-MIDI controller with lots of knobs, each with a lit pad under it, designed
 made and assembled by JLCPCB. KiCad hardware, firmware for the RP2350, and a browser
 configurator that runs the real firmware core.
 
-![The Density prototype in its printed case, running with Ableton Live](docs/assets/density_proto_angle.jpg)
+![The Density prototype in its printed case, running with Ableton Live](docs/assets/density_proto_front.jpg)
 
 - Documentation: <https://mo-seph.github.io/density/>
 - Configurator and simulator (Chrome or Edge for USB upload): <https://mo-seph.github.io/density/configurator/>

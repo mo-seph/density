@@ -2,9 +2,9 @@
 
 Silkscreen name: "Density Controller Test v0.1", dated 2026-11-17.
 
-![The finished prototype in its printed case](../../docs/assets/density_proto_angle.jpg)
+![The finished prototype in its printed case, from above](../../docs/assets/density_proto_front.jpg)
 
-![The prototype from above](../../docs/assets/density_proto_front.jpg)
+![The prototype seen at an angle](../../docs/assets/density_proto_angle.jpg)
 
 The board itself, as a 3D render:
 
