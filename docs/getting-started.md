@@ -77,7 +77,11 @@ Display 2 must say `chain OK`.
 pio run -e density_proto -t upload
 ```
 
-On start-up a short rainbow runs along the pads. With no configuration loaded yet, the board
+On start-up a short rainbow runs along the pads:
+
+![The start-up rainbow running across the pads, then the pads settling to their configured colours](assets/density_proto_boot.gif){ width="280" }
+
+With no configuration loaded yet, the board
 uses a built-in set-up (knobs CC 16-31, fader CC 32, pedals CC 33-34, pads 17-20 notes 36-39)
 and display 1 says `No config.json: using defaults`. The very first start formats the board's
 file area; the serial log says so once, which is expected.
