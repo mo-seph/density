@@ -2,8 +2,19 @@
 
 Silkscreen name: "Density Controller Test v0.1", dated 2026-11-17.
 
-<!-- PHOTO: finished unit -->
+![The finished prototype in its printed case](../../docs/assets/density_proto_angle.jpg)
+
+![The prototype from above](../../docs/assets/density_proto_front.jpg)
+
+The board itself, as a 3D render:
+
 ![3D render of the assembled board](pcb/density_proto_3d.png)
+
+The printed case: the inside of the top shell, with its heat-set inserts, and the underside with its feet and screws.
+
+![Inside of the top half of the printed case](images/case_top_inside.jpg)
+
+![Underside of the case](images/case_underside.jpg)
 
 Flat view of the top: [`pcb/density_proto_top.png`](pcb/density_proto_top.png), bottom:
 [`pcb/density_proto_bottom.png`](pcb/density_proto_bottom.png).

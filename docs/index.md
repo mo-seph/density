@@ -6,8 +6,11 @@ designed in KiCad to be made and assembled by JLCPCB's Economic assembly service
 part on the front, so the only soldering left is the plug-in microcontroller module and the
 two displays.
 
-<!-- PHOTO: finished system 1 -->
-<!-- PHOTO: finished system 2 -->
+![The Density prototype in its printed case: 16 knobs with lit pads, two screens, bank pads, encoder and fader](assets/density_proto_angle.jpg)
+
+![The prototype from above, showing names from Ableton Live on the left screen and the bank list on the right](assets/density_proto_front.jpg)
+
+The board inside, as a 3D render:
 
 ![3D render of the Density prototype board](assets/density_proto_3d.png)
 
